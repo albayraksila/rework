@@ -20,6 +20,16 @@ app.config.update(
 )
 
 
+@app.after_request
+def guvenlik_basliklari(yanit):
+    # Tarayici icerik tipini tahmin etmesin (JSON'u HTML sanip calistirmasin).
+    yanit.headers["X-Content-Type-Options"] = "nosniff"
+    # API yanitlari (oturuma ozel veri) tarayicida/aradaki onbellekte saklanmasin.
+    if not request.path.startswith("/static/"):
+        yanit.headers["Cache-Control"] = "no-store"
+    return yanit
+
+
 def jeton_ozeti(jeton):
     """Jetonun SHA-256 ozeti. Veritabaninda jetonun kendisi degil bu saklanir."""
     return hashlib.sha256(jeton.encode()).hexdigest()

@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IHA Rework Takip</title>
+</head>
+<body>
+  <h1>IHA Rework Takip</h1>
+
+  <form id="giris-formu">
+    <input id="kullanici-adi" placeholder="Kullanıcı adı" required>
+    <input id="parola" type="password" placeholder="Parola" required>
+    <button type="submit">Giriş</button>
+  </form>
+  <p id="mesaj"></p>
+  <button id="cikis-dugmesi" type="button" hidden>Çıkış</button>
+    <div id="liste-alani" hidden>
+    <h2>İHA Listesi</h2>
+        <form id="yeni-iha-formu" hidden>
+      <h3>Yeni İHA</h3>
+      <input id="yeni-seri-no" placeholder="Seri no (örn. QD-26004)" required>
+      <input id="yeni-model" placeholder="Model" required>
+      <button type="submit">Kaydet</button>
+    </form>
+    <p id="form-mesaji"></p>
+        <form id="filtre-formu">
+      <input id="ara" placeholder="Seri no veya model ara">
+      <select id="durum-filtresi">
+        <option value="">Tüm durumlar</option>
+        <option value="arizasiz">Arızasız</option>
+        <option value="rework">Rework</option>
+        <option value="onay_beklemede">Onay beklemede</option>
+        <option value="tamamlandi">Tamamlandı</option>
+      </select>
+      <button type="submit">Ara</button>
+    </form>
+    <table border="1" cellpadding="6">
+      <thead>
+        <tr><th>Seri No</th><th>Model</th><th>Durum</th><th>Oluşturulma</th></tr>
+      </thead>
+      <tbody id="liste-govdesi"></tbody>
+    </table>
+  </div>
+
+    <div id="detay-alani" hidden>
+    <button id="geri-dugmesi" type="button">← Listeye dön</button>
+    <h2 id="detay-baslik"></h2>
+        <form id="yeni-ariza-formu" hidden>
+      <h3>Yeni Arıza</h3>
+      <select id="ariza-parca">
+        <option value="motor">Motor</option>
+        <option value="govde">Gövde</option>
+        <option value="civata">Cıvata</option>
+        <option value="kamera">Kamera</option>
+        <option value="fc">FC</option>
+        <option value="esc">ESC</option>
+        <option value="diger">Diğer</option>
+      </select>
+      <input id="ariza-aciklama" placeholder="Açıklama" required>
+      <button type="submit">Arıza aç</button>
+    </form>
+    <p id="ariza-mesaji"></p>
+    <div id="ariza-listesi"></div>
+        <h3>İşlem Geçmişi</h3>
+    <ul id="gecmis-listesi"></ul>
+  </div>
+
+  <script>
+    const form = document.getElementById("giris-formu");
+    const mesaj = document.getElementById("mesaj");
+
+        let mevcutRol = null;
+        let acikIhaId = null;
+
+            function oturumDustu() {
+      mevcutRol = null;
+            document.getElementById("filtre-formu").reset();
+      form.hidden = false;
+      document.getElementById("cikis-dugmesi").hidden = true;
+      document.getElementById("liste-alani").hidden = true;
+      document.getElementById("detay-alani").hidden = true;
+      mesaj.textContent = "Oturum sona erdi, lütfen tekrar giriş yapın";
+    }
+
+    async function gonder(yol, govde) {
+      const yanit = await fetch(yol, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(govde),
+      });
+      const veri = await yanit.json().catch(() => ({}));
+            if (yanit.status === 401) oturumDustu();
+      return { ok: yanit.ok, durum: yanit.status, veri };
+    }
+
+        async function listeyiYukle() {
+           const parametreler = new URLSearchParams({
+        ara: document.getElementById("ara").value,
+        durum: document.getElementById("durum-filtresi").value,
+      });
+      const yanit = await fetch("/iha?" + parametreler);
+            if (yanit.status === 401) {
+        oturumDustu();
+        return;
+      }
+      const veri = await yanit.json();
+      const govde = document.getElementById("liste-govdesi");
+      govde.replaceChildren();
+
+           for (const iha of veri.ihalar) {
+        const satir = document.createElement("tr");
+
+        const seriHucre = document.createElement("td");
+        const dugme = document.createElement("button");
+        dugme.type = "button";
+        dugme.textContent = iha.seri_no;
+        dugme.addEventListener("click", () => detayAc(iha.id));
+        seriHucre.appendChild(dugme);
+        satir.appendChild(seriHucre);
+
+        for (const deger of [iha.model, iha.durum, iha.olusturulma_zamani]) {
+          const hucre = document.createElement("td");
+          hucre.textContent = deger;
+          satir.appendChild(hucre);
+        }
+        govde.appendChild(satir);
+      }
+            if (veri.ihalar.length === 0) {
+        const satir = document.createElement("tr");
+        const hucre = eleman("td", "Kayıt bulunamadı");
+        hucre.colSpan = 4;
+        satir.appendChild(hucre);
+        govde.appendChild(satir);
+      }
+            document.getElementById("yeni-iha-formu").hidden = (mevcutRol !== "uretim");
+      document.getElementById("liste-alani").hidden = false;
+    }
+
+        document.getElementById("filtre-formu").addEventListener("submit", (olay) => {
+      olay.preventDefault();
+      listeyiYukle();
+    });
+
+        document.getElementById("yeni-iha-formu").addEventListener("submit", async (olay) => {
+      olay.preventDefault();
+      const sonuc = await gonder("/iha", {
+        seri_no: document.getElementById("yeni-seri-no").value,
+        model: document.getElementById("yeni-model").value,
+      });
+      const formMesaji = document.getElementById("form-mesaji");
+      if (!sonuc.ok) {
+        formMesaji.textContent = sonuc.veri.hata || "İşlem başarısız";
+        return;
+      }
+      formMesaji.textContent = "Kaydedildi: " + sonuc.veri.seri_no;
+      olay.target.reset();
+      listeyiYukle();
+    });
+
+    form.addEventListener("submit", async (olay) => {
+      olay.preventDefault();
+      const yanit = await fetch("/giris", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kullanici_adi: document.getElementById("kullanici-adi").value,
+          parola: document.getElementById("parola").value,
+        }),
+      });
+      const veri = await yanit.json();
+           if (!yanit.ok) {
+        mesaj.textContent = veri.hata;
+        return;
+      }
+      form.hidden = true;
+            document.getElementById("cikis-dugmesi").hidden = false;
+      mevcutRol = veri.rol;
+      mesaj.textContent = "Giriş başarılı, rol: " + veri.rol;
+      listeyiYukle();
+    });
+
+        function eleman(etiket, metin) {
+      const e = document.createElement(etiket);
+      e.textContent = metin;
+      return e;
+    }
+
+        function mudahaleFormuOlustur(arizaId) {
+      const f = document.createElement("form");
+
+      const sonucSecimi = document.createElement("select");
+      const secenekler = [
+        ["duzeltildi", "Düzeltildi"],
+        ["parca_degisti", "Parça değişti"],
+        ["sorun_bulunamadi", "Sorun bulunamadı"],
+        ["duzeltilemedi", "Düzeltilemedi"],
+      ];
+      for (const [deger, etiket] of secenekler) {
+        const o = document.createElement("option");
+        o.value = deger;
+        o.textContent = etiket;
+        sonucSecimi.appendChild(o);
+      }
+
+      const notKutusu = document.createElement("input");
+      notKutusu.placeholder = "İşlem notu";
+      notKutusu.required = true;
+
+      const dugme = document.createElement("button");
+      dugme.type = "submit";
+      dugme.textContent = "Onaya gönder";
+
+      const hata = document.createElement("span");
+
+      f.append(sonucSecimi, notKutusu, dugme, hata);
+
+      f.addEventListener("submit", async (olay) => {
+        olay.preventDefault();
+        const s = await gonder("/ariza/" + arizaId + "/mudahale", {
+          sonuc: sonucSecimi.value,
+          islem_notu: notKutusu.value,
+        });
+        if (!s.ok) {
+          hata.textContent = s.veri.hata || "İşlem başarısız";
+          return;
+        }
+        detayAc(acikIhaId);
+      });
+      return f;
+    }
+
+        function kararFormuOlustur(arizaId) {
+      const f = document.createElement("form");
+
+      const gerekceKutusu = document.createElement("input");
+      gerekceKutusu.placeholder = "Gerekçe (ret için zorunlu)";
+
+      const onayDugmesi = document.createElement("button");
+      onayDugmesi.type = "button";
+      onayDugmesi.textContent = "Onayla";
+
+      const retDugmesi = document.createElement("button");
+      retDugmesi.type = "button";
+      retDugmesi.textContent = "Reddet";
+
+      const hata = document.createElement("span");
+
+      f.append(gerekceKutusu, onayDugmesi, retDugmesi, hata);
+
+      async function kararGonder(karar) {
+        if (karar === "ret" && !gerekceKutusu.value.trim()) {
+          hata.textContent = "Ret için gerekçe zorunlu";
+          return;
+        }
+        const s = await gonder("/ariza/" + arizaId + "/karar", {
+          karar: karar,
+          gerekce: gerekceKutusu.value,
+        });
+        if (!s.ok) {
+          hata.textContent = s.veri.hata || "İşlem başarısız";
+          return;
+        }
+        detayAc(acikIhaId);
+      }
+
+      onayDugmesi.addEventListener("click", () => kararGonder("onay"));
+      retDugmesi.addEventListener("click", () => kararGonder("ret"));
+      return f;
+    }
+
+    async function detayAc(ihaId) {
+            acikIhaId = ihaId;
+            const [yanit, gecmisYaniti] = await Promise.all([
+        fetch("/iha/" + ihaId),
+        fetch("/iha/" + ihaId + "/gecmis"),
+      ]);
+            if (yanit.status === 401 || gecmisYaniti.status === 401) {
+        oturumDustu();
+        return;
+      }
+      if (!yanit.ok || !gecmisYaniti.ok) {
+        mesaj.textContent = "Detay yüklenemedi";
+        return;
+      }
+      const iha = await yanit.json();
+      const gecmis = (await gecmisYaniti.json()).gecmis;
+
+      document.getElementById("detay-baslik").textContent =
+        iha.seri_no + " — " + iha.model + " [" + iha.durum + "]";
+
+      const arizaListesi = document.getElementById("ariza-listesi");
+      arizaListesi.replaceChildren();
+
+      for (const ariza of iha.arizalar) {
+        const kutu = document.createElement("div");
+        kutu.appendChild(eleman("h3", ariza.parca + " — " + ariza.durum));
+        kutu.appendChild(eleman("p",
+          ariza.aciklama + " (" + ariza.acan + ", " + ariza.acilis_zamani + ")"));
+
+        const ul = document.createElement("ul");
+        for (const m of ariza.mudahaleler) {
+          let metin = m.zaman + " " + m.teknisyen + ": " + m.sonuc + " — " + m.islem_notu;
+          if (m.karar) {
+            metin += " → " + m.yetkili + ": " + m.karar;
+            if (m.gerekce) metin += " (" + m.gerekce + ")";
+          }
+          ul.appendChild(eleman("li", metin));
+        }
+        kutu.appendChild(ul);
+                if (mevcutRol === "teknisyen" && (ariza.durum === "acildi" || ariza.durum === "rework")) {
+          kutu.appendChild(mudahaleFormuOlustur(ariza.id));
+        }
+                if (mevcutRol === "yetkili" && ariza.durum === "onay_beklemede") {
+          kutu.appendChild(kararFormuOlustur(ariza.id));
+        }
+        arizaListesi.appendChild(kutu);
+      }
+
+            const gecmisListesi = document.getElementById("gecmis-listesi");
+      gecmisListesi.replaceChildren();
+      for (const olay of gecmis) {
+        gecmisListesi.appendChild(
+          eleman("li", olay.zaman + " — " + olay.kullanici + ": " + olay.aciklama));
+      }
+      document.getElementById("yeni-ariza-formu").hidden = (mevcutRol !== "uretim");
+      document.getElementById("liste-alani").hidden = true;
+      document.getElementById("detay-alani").hidden = false;
+    }
+
+    document.getElementById("geri-dugmesi").addEventListener("click", () => {
+      document.getElementById("detay-alani").hidden = true;
+      document.getElementById("liste-alani").hidden = false;
+            listeyiYukle();
+    });
+
+        document.getElementById("yeni-ariza-formu").addEventListener("submit", async (olay) => {
+      olay.preventDefault();
+      const sonuc = await gonder("/iha/" + acikIhaId + "/ariza", {
+        parca: document.getElementById("ariza-parca").value,
+        aciklama: document.getElementById("ariza-aciklama").value,
+      });
+      const arizaMesaji = document.getElementById("ariza-mesaji");
+      if (!sonuc.ok) {
+        arizaMesaji.textContent = sonuc.veri.hata || "İşlem başarısız";
+        return;
+      }
+      arizaMesaji.textContent = "Arıza açıldı";
+      olay.target.reset();
+      detayAc(acikIhaId);
+    });
+
+        document.getElementById("cikis-dugmesi").addEventListener("click", async () => {
+      await gonder("/cikis", {});
+      location.reload();
+    });
+
+        async function acilistaOturumuKontrolEt() {
+      const yanit = await fetch("/ben");
+      if (!yanit.ok) return;
+      const veri = await yanit.json();
+      form.hidden = true;
+            document.getElementById("cikis-dugmesi").hidden = false;
+      mevcutRol = veri.rol;
+      mesaj.textContent = "Giriş yapıldı: " + veri.kullanici_adi + " (" + veri.rol + ")";
+      listeyiYukle();
+    }
+    acilistaOturumuKontrolEt();
+
+  </script>
+</body>
+</html>

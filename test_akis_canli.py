@@ -62,7 +62,7 @@ def main():
             print(f"{ad} girisi basarisiz ({kod}): {yanit}")
             return
 
-    seri = "QD-T" + str(int(time.time()))
+    seri = "QD-T" + str(time.time_ns())
     kod, iha = uretim.istek("/iha", {"seri_no": seri, "model": "Quadcopter"})
     if kod != 201:
         print(f"IHA olusturulamadi ({kod}): {iha}")

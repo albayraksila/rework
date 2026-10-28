@@ -1,6 +1,6 @@
-"""3.3 + 3.4 canli kontrol: calisan sunucuya istek atar (varsayilan 127.0.0.1:5000).
+"""Karar akisi canli kontrol (mudahale + onay/ret): calisan sunucuya istek atar (varsayilan 127.0.0.1:5000).
 
-Kullanim:  python test_akis_canli.py
+Kullanim:  python tests/canli/test_karar_akisi_canli.py
 Her calistirmada benzersiz seri no kullanir, elle id girmek gerekmez.
 Parolalar farkliysa: set URETIM_PAROLA=... TEKNISYEN_PAROLA=... YETKILI_PAROLA=...
 Sunucu baska portta ise: set BASE=http://127.0.0.1:5055

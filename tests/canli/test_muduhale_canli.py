@@ -1,6 +1,6 @@
-"""3.3 canli kontrol: calisan sunucuya (127.0.0.1:5000) istek atar.
+"""Mudahale canli kontrol: calisan sunucuya (127.0.0.1:5000) istek atar.
 
-Kullanim:  python test_3_3_canli.py
+Kullanim:  python tests/canli/test_muduhale_canli.py
 Parolalar degistiyse ortam degiskeni ile ver:
   set URETIM_PAROLA=...   set TEKNISYEN_PAROLA=...
 Her calistirmada benzersiz seri no kullanir, elle id girmek gerekmez.

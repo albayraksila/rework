@@ -1,6 +1,6 @@
 """IHA durumu + liste/detay canli kontrol (QD-26002 ve QD-26003 senaryolari).
 
-Kullanim:  python test_iha_durum_canli.py
+Kullanim:  python tests/canli/test_iha_durum_canli.py
 Sunucu baska portta ise: set BASE=http://127.0.0.1:5055
 """
 import http.cookiejar

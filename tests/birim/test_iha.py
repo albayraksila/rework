@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import tempfile
 import unittest
 
@@ -65,6 +66,30 @@ class IhaTesti(unittest.TestCase):
         self.assertEqual(c.post("/iha", json={"seri_no": ""}).status_code, 400)
         self.assertEqual(c.post("/iha", json={"seri_no": 5, "model": ["x"]}).status_code, 400)
         self.assertEqual(c.post("/iha", json={"seri_no": "   ", "model": "M"}).status_code, 400)
+
+
+    def test_buyuk_kucuk_harf_ve_bosluk_ayni_seri_no_sayilir(self):
+        c = giris("uretim1")
+        self.assertEqual(c.post("/iha", json={"seri_no": "QD-HARF-1", "model": "M"}).status_code, 201)
+        for varyant in ("qd-harf-1", "Qd-Harf-1", "  qd-harf-1  "):
+            r = c.post("/iha", json={"seri_no": varyant, "model": "M"})
+            self.assertEqual(r.status_code, 409, varyant)
+
+    def test_seri_no_buyuk_harfle_saklanir(self):
+        r = giris("uretim1").post("/iha", json={"seri_no": "qd-harf-2", "model": "M"})
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.get_json()["seri_no"], "QD-HARF-2")
+
+    def test_veritabani_api_atlansa_da_harf_farkli_kopyayi_reddeder(self):
+        # Dogrudan SQL: uygulama kodu devrede degil, kural semadaki COLLATE NOCASE'ten gelir.
+        conn = db.get_db()
+        try:
+            conn.execute("INSERT INTO iha (seri_no, model, olusturan_id) VALUES ('QD-DB-1', 'M', 1)")
+            with self.assertRaises(sqlite3.IntegrityError):
+                conn.execute("INSERT INTO iha (seri_no, model, olusturan_id) VALUES ('qd-db-1', 'M', 1)")
+        finally:
+            conn.rollback()
+            conn.close()
 
 
 if __name__ == "__main__":

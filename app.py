@@ -17,7 +17,36 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,   # JavaScript cerezi okuyamaz (XSS'e karsi)
     SESSION_COOKIE_SAMESITE="Lax",  # Baska sitelerden gelen POST'larda cerez gitmez (CSRF'e karsi)
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "1") != "0",  # Cerez yalnizca HTTPS uzerinden gonderilir. Duz HTTP ile denemek icin COOKIE_SECURE=0.
+    MAX_CONTENT_LENGTH=32 * 1024,   # Istek govdesi en fazla 32 KB; fazlasi islenmeden 413 ile reddedilir
 )
+
+# Alan basina en fazla karakter sayisi. Sinirsiz metin kabul etmek veritabanini sisirmeye acik kapi birakir.
+SINIRLAR = {
+    "kullanici_adi": 64,
+    "parola": 256,
+    "seri_no": 32,
+    "model": 64,
+    "aciklama": 1000,
+    "islem_notu": 2000,
+    "gerekce": 1000,
+}
+
+
+def uzun_alan(**alanlar):
+    """Siniri asan ilk alanin adini dondurur, yoksa None. Degerler str olmali."""
+    for ad, deger in alanlar.items():
+        if len(deger) > SINIRLAR[ad]:
+            return ad
+    return None
+
+
+def uzunluk_hatasi(ad):
+    return jsonify(hata=f"{ad} en fazla {SINIRLAR[ad]} karakter olabilir"), 400
+
+
+@app.errorhandler(413)
+def govde_cok_buyuk(_hata):
+    return jsonify(hata="Istek govdesi cok buyuk"), 413
 
 
 @app.after_request
@@ -94,6 +123,9 @@ def giris():
         return jsonify(hata="Gecersiz istek"), 400
     if not kullanici_adi or not parola:
         return jsonify(hata="Kullanici adi ve parola gerekli"), 400
+    ad = uzun_alan(kullanici_adi=kullanici_adi, parola=parola)
+    if ad:
+        return uzunluk_hatasi(ad)
 
     conn = get_db()
     satir = conn.execute(
@@ -158,8 +190,13 @@ def iha_ekle():
     if (not isinstance(seri_no, str) or not isinstance(model, str)
             or not seri_no.strip() or not model.strip()):
         return jsonify(hata="seri_no ve model gerekli"), 400
-    seri_no = seri_no.strip()
+    # Seri no buyuk harfe cevrilir: 'qd-26001' ile 'QD-26001' ayni IHA'dir.
+    # (Veritabaninda da UNIQUE ... COLLATE NOCASE var; asil garanti orasi.)
+    seri_no = seri_no.strip().upper()
     model = model.strip()
+    ad = uzun_alan(seri_no=seri_no, model=model)
+    if ad:
+        return uzunluk_hatasi(ad)
 
     conn = get_db()
     try:
@@ -196,6 +233,8 @@ def ariza_ac(iha_id):
 
     if parca not in PARCALAR or not isinstance(aciklama, str) or not aciklama.strip():
         return jsonify(hata="Gecerli parca ve aciklama gerekli"), 400
+    if uzun_alan(aciklama=aciklama.strip()):
+        return uzunluk_hatasi("aciklama")
 
     conn = get_db()
     try:
@@ -234,6 +273,8 @@ def mudahale_ekle(ariza_id):
     if (sonuc not in SONUCLAR or not isinstance(islem_notu, str)
             or not islem_notu.strip()):
         return jsonify(hata="Gecerli sonuc ve islem_notu gerekli"), 400
+    if uzun_alan(islem_notu=islem_notu.strip()):
+        return uzunluk_hatasi("islem_notu")
 
     conn = get_db()
     try:
@@ -301,6 +342,8 @@ def karar_ver(ariza_id):
         gerekce = gerekce.strip() or None
     if karar == "ret" and gerekce is None:
         return jsonify(hata="Ret icin gerekce zorunlu"), 400
+    if gerekce is not None and uzun_alan(gerekce=gerekce):
+        return uzunluk_hatasi("gerekce")
 
     conn = get_db()
     try:

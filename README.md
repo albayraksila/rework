@@ -68,6 +68,8 @@ Notlar:
 - Sunucu Flask geliştirme sunucusudur (üretim için WSGI sunucusu gerekir); sınırlar bölümüne bak.
 
 Temiz kurulum için `test.db` dosyasını silip `init_db.py` ve seed betiklerini yeniden çalıştır.
+`schema.sql` değiştiyse (ör. `seri_no` sütununa `COLLATE NOCASE` eklendi) mevcut `test.db` eski şemada kalır;
+şema değişikliği sonrası da aynı yolla yeniden kurmak gerekir.
 
 ### Ortam değişkenleri
 
@@ -122,7 +124,9 @@ Tablolar: `kullanici`, `oturum`, `iha`, `ariza`, `mudahale`, `karar`, `olay_gecm
 - Her rework turu ayrı `mudahale` satırıdır, eskisi ezilmez.
 - Bir müdahaleye en fazla bir `karar` bağlanabilir (`UNIQUE`); ret için gerekçe zorunludur (`CHECK`).
 - `olay_gecmisi` yalnızca eklenir: `UPDATE` ve `DELETE` trigger'larla engellenir.
-- `seri_no` `UNIQUE`: aynı seri numarasıyla ikinci İHA oluşturulamaz.
+- `seri_no` `UNIQUE COLLATE NOCASE`: `QD-26001` ile `qd-26001` aynı seri numarasıdır, ikinci İHA oluşturulamaz.
+  Kural veritabanındadır; API'yi atlayan doğrudan SQL de aynı hatayı alır (IntegrityError). Ayrıca API seri
+  numarasını boşluklardan arındırıp büyük harfe çevirerek saklar (`qd-26001` → `QD-26001`), böylece liste tutarlı görünür.
 - Yabancı anahtar kontrolü SQLite'ta bağlantı başınadır; `db.py` her bağlantıda açar.
 
 ## Güvenlik kararları
@@ -137,10 +141,29 @@ Tablolar: `kullanici`, `oturum`, `iha`, `ariza`, `mudahale`, `karar`, `olay_gecm
 - **SQL enjeksiyonu:** tüm sorgular parametrelidir (`?`).
 - **XSS:** arayüz kullanıcı verisini `textContent` ile yazar, `innerHTML` kullanılmaz.
 - **Gizli anahtar:** kaynak koda yazılmaz, `SECRET_KEY` ortam değişkeninden okunur.
+- **CSRF:** oturum çerezi `SameSite=Lax` olduğu için başka sitedeki bir formun POST'unda tarayıcı çerezi göndermez.
+  İkinci katman: uçlar yalnızca JSON gövdesi işler. Başka sitedeki bir HTML formu içerik tipini yalnızca
+  `text/plain`, `application/x-www-form-urlencoded` ve `multipart/form-data` ile sınırlayabilir; bu gövdelerde
+  `get_json(silent=True)` boş döner ve alan doğrulaması 400 verir, veri yazılmaz (`tests/birim/test_csrf.py`).
+- **Yanıt başlıkları:** her yanıtta `X-Content-Type-Options: nosniff` (tarayıcı içerik tipini tahmin etmez);
+  statik dosyalar dışındaki yanıtlarda `Cache-Control: no-store` (oturuma özel veri önbelleğe girmez).
+- **Girdi sınırları:** istek gövdesi en fazla 32 KB (aşılırsa 413), metin alanları için karakter sınırı
+  (aşılırsa 400, veri yazılmaz):
+
+  | Alan | En fazla |
+  |---|---|
+  | `kullanici_adi` | 64 |
+  | `parola` | 256 |
+  | `seri_no` | 32 |
+  | `model` | 64 |
+  | `aciklama` | 1000 |
+  | `islem_notu` | 2000 |
+  | `gerekce` | 1000 |
 
 ## Bilinen sınırlar
 
-- **CSRF:** `SameSite=Lax` ve yalnızca `application/json` kabul eden uçlarla azaltılmıştır; ayrı CSRF jetonu yoktur.
+- **CSRF:** `SameSite=Lax` ve yalnızca JSON işleyen uçlarla azaltılmıştır; ayrı CSRF jetonu yoktur.
+  `/giris` ve `/cikis` gövde gerektirmediği için yalnızca `SameSite=Lax`'a dayanır.
 - **Giriş denemesi sınırı (rate limit) yok.**
 - **Süresi dolan oturum satırları temizlenmiyor.** Süresi dolmuş oturum kullanılamaz, ama satır tabloda kalır.
 - **Zamanlar UTC** saklanır ve öyle gösterilir.

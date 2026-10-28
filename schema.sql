@@ -24,7 +24,9 @@ CREATE TABLE oturum (
 -- IHA durumu bilerek saklanmiyor: ariza durumlarindan turetilir (view veya sorgu ile).
 CREATE TABLE iha (
     id                 INTEGER PRIMARY KEY,
-    seri_no            TEXT NOT NULL UNIQUE,
+    -- COLLATE NOCASE: buyuk/kucuk harf farki yok sayilir, 'qd-26001' ile 'QD-26001' cakisir.
+    -- Kural uygulamada degil veritabaninda tutulur; API'yi atlayan SQL de ayni kurala takilir.
+    seri_no            TEXT NOT NULL UNIQUE COLLATE NOCASE,
     model              TEXT NOT NULL,
     olusturulma_zamani TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     olusturan_id       INTEGER NOT NULL REFERENCES kullanici(id)

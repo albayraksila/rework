@@ -4,7 +4,7 @@ import secrets
 import sqlite3
 from functools import wraps
 
-from flask import Flask, g, request, session, jsonify
+from flask import Flask, g, request, session, jsonify, redirect
 from werkzeug.security import check_password_hash
 
 from db import get_db
@@ -119,6 +119,12 @@ def cikis():
         conn.close()
     session.clear()
     return jsonify(mesaj="Cikis yapildi")
+
+
+@app.get("/")
+def anasayfa():
+    # Arayuz statik dosya; kok adres ona yonlendirir. Veri sunmaz, oturum gerekmez.
+    return redirect("/static/index.html")
 
 
 @app.get("/ben")

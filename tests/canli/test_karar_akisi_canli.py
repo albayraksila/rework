@@ -8,6 +8,7 @@ Sunucu baska portta ise: set BASE=http://127.0.0.1:5055
 import http.cookiejar
 import json
 import os
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -17,11 +18,17 @@ URETIM = ("uretim1", os.environ.get("URETIM_PAROLA", "uretim-test-1"))
 TEKNISYEN = ("teknisyen1", os.environ.get("TEKNISYEN_PAROLA", "teknisyen-test-1"))
 YETKILI = ("yetkili1", os.environ.get("YETKILI_PAROLA", "yetkili-test-1"))
 
+# Self-signed sertifika icin: yalnizca bu test istemcisinde dogrulama kapali.
+BAGLAM = ssl.create_default_context()
+BAGLAM.check_hostname = False
+BAGLAM.verify_mode = ssl.CERT_NONE
+
 
 class Istemci:
     def __init__(self):
         self.opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
+            urllib.request.HTTPSHandler(context=BAGLAM),
         )
 
     def istek(self, yol, govde):

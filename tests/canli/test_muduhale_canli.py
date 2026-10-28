@@ -8,19 +8,26 @@ Her calistirmada benzersiz seri no kullanir, elle id girmek gerekmez.
 import http.cookiejar
 import json
 import os
+import ssl
 import time
 import urllib.error
 import urllib.request
 
-BASE = "http://127.0.0.1:5000"
+BASE = os.environ.get("BASE", "http://127.0.0.1:5000")
 URETIM = ("uretim1", os.environ.get("URETIM_PAROLA", "uretim-test-1"))
 TEKNISYEN = ("teknisyen1", os.environ.get("TEKNISYEN_PAROLA", "teknisyen-test-1"))
+
+# Self-signed sertifika icin: yalnizca bu test istemcisinde dogrulama kapali.
+BAGLAM = ssl.create_default_context()
+BAGLAM.check_hostname = False
+BAGLAM.verify_mode = ssl.CERT_NONE
 
 
 class Istemci:
     def __init__(self):
         self.opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
+            urllib.request.HTTPSHandler(context=BAGLAM),
         )
 
     def istek(self, yol, govde):

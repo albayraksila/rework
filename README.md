@@ -14,12 +14,14 @@ geçirildiği küçük bir web uygulaması. Flask + SQLite + düz HTML/JS. Tekni
 Arıza durumları: `acildi` → (müdahale) → `onay_beklemede` → `onaylandi`.
 Ret durumunda arıza `rework`'e döner ve yeni müdahale girilebilir. Önceki müdahaleler ve kararlar silinmez.
 
-İHA'nın genel durumu saklanmaz, arızalarının durumundan türetilir (`iha_durum_v`): açık arızası olan İHA
-`tamamlandi` görünmez.
+İHA'nın genel durumu saklanmaz, arızalarının durumundan türetilir (`iha_durum_v`): arızası yoksa `arizasiz`,
+açık arıza varsa `rework`, yalnızca onay bekleyen varsa `onay_beklemede`, hepsi onaylandıysa `tamamlandi`.
+Açık arızası olan İHA hiçbir zaman `tamamlandi` görünmez.
 
 ## Kurulum (Linux)
 
-Gereken: Python 3.10+, `python3-venv`.
+Gereken: Python 3.10+ (Ubuntu 26.04 / Python 3.14.4'te doğrulandı), `python3-venv`.
+Ubuntu'da sürüme özel paket gerekebilir: `sudo apt install python3.14-venv` (`python3 -m venv` hata verirse).
 
 ```bash
 git clone <depo-adresi> rework && cd rework
@@ -34,10 +36,36 @@ python seed_ornek.py     # QD-26001/2/3 örnek verisi
 ./calistir.sh            # SECRET_KEY yoksa rastgele üretir, sunucuyu açar
 ```
 
-Sonra tarayıcıdan `http://127.0.0.1:5000/` adresini aç.
+Bu haliyle sunucu HTTP ile açılır; oturum çerezi `Secure` olduğu için giriş **HTTPS** gerektirir
+(aşağıya bak). Yalnızca yerel denemede HTTP kullanmak için: `COOKIE_SECURE=0 ./calistir.sh` ve
+`http://127.0.0.1:5000/`.
 
-> **HTTPS ve yerel ağdan erişim:** bu bölüm HTTPS adımı tamamlanınca doldurulacak (self-signed sertifika,
-> `--host 0.0.0.0`, Secure çerez). Şu an sunucu yalnızca HTTP ve yalnızca yerel makineden erişilebilir.
+### HTTPS ve yerel ağdan erişim
+
+Yerel ağdaki başka bir cihazın tarayıcısından erişim HTTPS ile yapılır. Test için self-signed sertifika yeterlidir.
+
+1. Cihazın yerel IP'sini öğren (`ip -4 addr`). Aşağıdaki komutta `192.168.1.113` yerine kendi IP'ni yaz.
+2. Sertifika ve anahtar üret (tek satır, 365 gün geçerli):
+
+```bash
+openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 365 -subj "/CN=rework" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:192.168.1.113"
+```
+
+3. Sunucuyu ağa açık ve HTTPS ile başlat:
+
+```bash
+./calistir.sh --host 0.0.0.0 --cert cert.pem --key key.pem
+```
+
+4. Aynı ağdaki cihazın tarayıcısından `https://<cihaz-ip>:5000/` adresini aç. Sertifika self-signed olduğu için
+   tarayıcı uyarı verir; "Gelişmiş > Devam et" ile geçilir. Bu beklenen davranıştır.
+
+Notlar:
+- IP değişirse (DHCP) sertifikadaki `IP:` adresi eşleşmez; sertifikayı yeni IP ile yeniden üret.
+- `-nodes` anahtarı parolasız saklar; böylece sunucu otomatik başlayabilir, bedeli anahtar dosyasını okuyan
+  herkesin kullanabilmesidir. Bu yüzden `*.pem` ve `*.key` dosyaları `.gitignore`'dadır, repoya girmez.
+- Güvenlik duvarı varsa 5000/tcp'ye izin ver (`sudo ufw allow 5000/tcp`).
+- Sunucu Flask geliştirme sunucusudur (üretim için WSGI sunucusu gerekir); sınırlar bölümüne bak.
 
 Temiz kurulum için `test.db` dosyasını silip `init_db.py` ve seed betiklerini yeniden çalıştır.
 
@@ -48,6 +76,7 @@ Temiz kurulum için `test.db` dosyasını silip `init_db.py` ve seed betiklerini
 | Değişken | Zorunlu | Açıklama |
 |---|---|---|
 | `SECRET_KEY` | Evet | Oturum çerezini imzalar. Tanımlı değilse uygulama bilerek başlamaz. |
+| `COOKIE_SECURE` | Hayır (varsayılan `1`) | `1`: çerez yalnızca HTTPS'te gönderilir. `0`: düz HTTP ile deneme için kapatır. Gerçek kullanımda `0` yapma. |
 
 Üretmek için: `python3 -c "import secrets; print(secrets.token_hex(32))"`
 
@@ -77,7 +106,8 @@ Birim testler (sunucu gerekmez, geçici veritabanı kullanır):
 python -m unittest discover -s tests/birim -t .
 ```
 
-Canlı testler (önce sunucu açık olmalı, 127.0.0.1:5000'e istek atar; her biri yeni İHA kaydı ekler):
+Canlı testler (önce sunucu açık olmalı; adres `BASE` ortam değişkeninden okunur, her biri yeni İHA kaydı ekler).
+Secure çerez nedeniyle sunucuyu `COOKIE_SECURE=0` ile açıp `BASE=http://127.0.0.1:5000` kullan:
 
 ```bash
 python tests/canli/test_muduhale_canli.py
@@ -100,7 +130,7 @@ Tablolar: `kullanici`, `oturum`, `iha`, `ariza`, `mudahale`, `karar`, `olay_gecm
 - **Parola:** düz metin saklanmaz, Werkzeug ile hash'lenir (`parola_hash`).
 - **Oturum:** giriş sonrası rastgele jeton üretilir (`secrets.token_urlsafe(32)`); veritabanında jetonun kendisi
   değil SHA-256 özeti saklanır, 8 saat geçerlidir. Çıkışta oturum satırı silinir.
-- **Çerez:** `HttpOnly` (JavaScript okuyamaz) ve `SameSite=Lax`.
+- **Çerez:** `HttpOnly` (JavaScript okuyamaz), `SameSite=Lax` ve `Secure` (yalnızca HTTPS'te gönderilir).
 - **Yetki backend'de:** rol her istekte veritabanından okunur, çerezden ya da istemciden gelmez. Arayüzde
   butonun gizlenmesi güvenlik sayılmaz. Giriş yoksa 401, rol yetmiyorsa 403 döner. Rol düşürülünce etkisi anında olur.
 - **Giriş hata mesajı:** kullanıcı yok da, parola yanlış da aynı mesajı verir (kullanıcı sayımını önler).
@@ -118,4 +148,6 @@ Tablolar: `kullanici`, `oturum`, `iha`, `ariza`, `mudahale`, `karar`, `olay_gecm
 - **Append-only koruması uygulama düzeyindedir.** Trigger'lar uygulama ve normal SQL erişimine karşı korur,
   veritabanı dosyasına doğrudan erişimi olan biri trigger'ı kaldırabilir. Tam çözüm (hash zinciri ya da dış log)
   kapsam dışı bırakıldı.
+- **Self-signed sertifika:** tarayıcı uyarı verir; gerçek kullanımda güvenilir bir CA sertifikası gerekir.
+- **Flask geliştirme sunucusu** kullanılır, üretim WSGI sunucusu (ör. gunicorn) değildir.
 - Veritabanı dosyasının adı `test.db`'dir.

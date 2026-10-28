@@ -16,6 +16,7 @@ app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,   # JavaScript cerezi okuyamaz (XSS'e karsi)
     SESSION_COOKIE_SAMESITE="Lax",  # Baska sitelerden gelen POST'larda cerez gitmez (CSRF'e karsi)
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "1") != "0",  # Cerez yalnizca HTTPS uzerinden gonderilir. Duz HTTP ile denemek icin COOKIE_SECURE=0.
 )
 
 

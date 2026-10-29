@@ -3,84 +3,511 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>IHA Rework Takip</title>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0f12">
+  <title>İHA Rework Takip</title>
+  <style>
+    /* ------------------------------------------------------------------
+       Tasarım dili: SKYDAGGER sitesinden esinlenildi (koyu, tek renkli,
+       teknik). Renkler ve yarıçap sitenin kendi değerleridir:
+       arka plan #0b0f12, kart #1c1f22, kenarlık #5c5c5c, radius .625rem.
+       Dış yazı tipi / dış dosya yok: uygulama internetsiz yerel ağda da
+       aynı görünür. Başlık yazı tipi bulunamazsa sistem yazı tipine düşer.
+       ------------------------------------------------------------------ */
+    :root {
+      --bg: #0b0f12;
+      --kart: #1c1f22;
+      --girdi: #11151a;
+      --cizgi: #2c3236;          /* ince ayırıcı çizgiler */
+      --kenar: #5c5c5c;          /* belirgin kenarlık (sitedeki --border) */
+      --yazi: #ffffff;
+      --soluk: #a9b0b6;          /* ikincil yazı; #1c1f22 üzerinde ~7:1 kontrast */
+      --yaricap: 0.625rem;
+
+      --amber: #f2b45c;
+      --mavi: #86bbff;
+      --yesil: #72d39b;
+      --kirmizi: #ff8f86;
+
+      --baslik-yazi: "Michroma", "Eurostile", "Bank Gothic", "Segoe UI", system-ui, sans-serif;
+      --govde-yazi: "Exo", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }   /* hidden özniteliği her zaman kazansın */
+
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--yazi);
+      font-family: var(--govde-yazi);
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    h1, h2, h3 { margin: 0; font-weight: 500; }
+    h1, h2 {
+      font-family: var(--baslik-yazi);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    h2 { font-size: 1.05rem; }
+    h3 { font-size: 1rem; }
+
+    /* ---------- Üst çubuk ---------- */
+    .ust-bar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(11, 15, 18, 0.92);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--cizgi);
+    }
+    .ust-bar-ic {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .marka { font-size: 0.95rem; }
+    .marka small {
+      display: block;
+      font-family: var(--govde-yazi);
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      color: var(--soluk);
+      margin-top: 2px;
+    }
+    .kullanici-alani { display: flex; align-items: center; gap: 10px; }
+    .kullanici { text-align: right; line-height: 1.25; }
+    .kullanici b { display: block; font-weight: 600; }
+    .kullanici span { font-size: 0.8rem; color: var(--soluk); }
+
+    main {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+    }
+
+    /* ---------- Kartlar ---------- */
+    .kart {
+      background: var(--kart);
+      border: 1px solid var(--cizgi);
+      border-radius: var(--yaricap);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .kart > h2, .kart > h3 { margin-bottom: 14px; }
+    .bolum-baslik {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 8px 0 14px;
+    }
+    .sayac { color: var(--soluk); font-size: 0.9rem; }
+
+    /* ---------- Giriş kartı ---------- */
+    .giris-karti { max-width: 420px; margin: 8vh auto 0; padding: 28px 24px; }
+    .giris-karti h2 { font-size: 1.1rem; margin-bottom: 4px; }
+    .giris-karti .alt { color: var(--soluk); margin: 0 0 20px; font-size: 0.92rem; }
+
+    /* ---------- Form öğeleri ---------- */
+    .alan { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; min-width: 0; }
+    label { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soluk); }
+    input, select, textarea {
+      width: 100%;
+      min-height: 44px;                  /* dokunmatik ekranda rahat basılır */
+      padding: 10px 12px;
+      background: var(--girdi);
+      color: var(--yazi);
+      border: 1px solid var(--kenar);
+      border-radius: var(--yaricap);
+      font: inherit;
+    }
+    textarea { min-height: 84px; resize: vertical; }
+    input::placeholder, textarea::placeholder { color: #7c858c; }
+    select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--soluk) 50%), linear-gradient(135deg, var(--soluk) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 12px) 50%; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 34px; }
+    :focus-visible { outline: 2px solid var(--yazi); outline-offset: 2px; }
+
+    .satir-form { display: grid; gap: 12px; grid-template-columns: 1fr 1fr auto; align-items: end; }
+    .satir-form .alan { margin-bottom: 0; }
+    .filtre { display: grid; gap: 12px; grid-template-columns: 1fr 220px auto; align-items: end; margin-bottom: 16px; }
+    .filtre .alan { margin-bottom: 0; }
+
+    button { font: inherit; cursor: pointer; }
+    .btn {
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: var(--yaricap);
+      border: 1px solid var(--yazi);
+      background: var(--yazi);
+      color: var(--bg);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #e4e8ea; }
+    .btn-ikincil { background: transparent; color: var(--yazi); border-color: var(--kenar); font-weight: 500; }
+    .btn-ikincil:hover { background: rgba(255, 255, 255, 0.07); border-color: var(--yazi); }
+    .btn-onay { background: rgba(114, 211, 155, 0.14); color: var(--yesil); border-color: var(--yesil); }
+    .btn-onay:hover { background: rgba(114, 211, 155, 0.24); }
+    .btn-ret { background: rgba(255, 143, 134, 0.1); color: var(--kirmizi); border-color: var(--kirmizi); }
+    .btn-ret:hover { background: rgba(255, 143, 134, 0.2); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-kucuk { min-height: 36px; padding: 6px 14px; font-size: 0.9rem; }
+    a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+    .rapor-alani { display: flex; flex-wrap: wrap; gap: 10px; margin: -4px 0 14px; }
+
+    /* ---------- Bildirimler ---------- */
+    .bildirim {
+      margin: 0 0 14px;
+      padding: 10px 14px;
+      border-radius: var(--yaricap);
+      border: 1px solid var(--kenar);
+      font-size: 0.95rem;
+    }
+    .bildirim:empty { display: none; }
+    .bildirim[data-tur="hata"] { border-color: var(--kirmizi); background: rgba(255, 143, 134, 0.1); color: var(--kirmizi); }
+    .bildirim[data-tur="basari"] { border-color: var(--yesil); background: rgba(114, 211, 155, 0.1); color: var(--yesil); }
+    .form-hata { display: block; margin-top: 8px; color: var(--kirmizi); font-size: 0.9rem; }
+    .form-hata:empty { display: none; }
+
+    /* ---------- Durum rozetleri (renk + yazı: renk tek başına bilgi taşımaz) ---------- */
+    .rozet {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--kenar);
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+      color: var(--soluk);
+    }
+    .rozet::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .rozet[data-durum="rework"], .rozet[data-durum="acildi"] { color: var(--amber); border-color: rgba(242, 180, 92, 0.55); background: rgba(242, 180, 92, 0.08); }
+    .rozet[data-durum="onay_beklemede"] { color: var(--mavi); border-color: rgba(134, 187, 255, 0.55); background: rgba(134, 187, 255, 0.08); }
+    .rozet[data-durum="tamamlandi"], .rozet[data-durum="onaylandi"], .rozet[data-durum="onay"] { color: var(--yesil); border-color: rgba(114, 211, 155, 0.55); background: rgba(114, 211, 155, 0.08); }
+    .rozet[data-durum="ret"] { color: var(--kirmizi); border-color: rgba(255, 143, 134, 0.55); background: rgba(255, 143, 134, 0.08); }
+
+    /* ---------- İHA tablosu ---------- */
+    .tablo-kutu { background: var(--kart); border: 1px solid var(--cizgi); border-radius: var(--yaricap); overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; }
+    caption { position: absolute; left: -9999px; }
+    th {
+      text-align: left;
+      padding: 12px 16px;
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--soluk);
+      font-weight: 600;
+      border-bottom: 1px solid var(--kenar);
+    }
+    td { padding: 14px 16px; border-bottom: 1px solid var(--cizgi); vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr.tiklanir { cursor: pointer; }
+    tbody tr.tiklanir:hover { background: rgba(255, 255, 255, 0.05); }
+    .seri-dugme {
+      background: none;
+      border: 0;
+      padding: 4px 0;
+      min-height: 32px;
+      color: var(--yazi);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-decoration: underline;
+      text-decoration-color: var(--kenar);
+      text-underline-offset: 4px;
+    }
+    .bos { text-align: center; color: var(--soluk); padding: 32px 16px; }
+
+    /* ---------- Detay ---------- */
+    .detay-ust { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .detay-baslik-kart h2 { font-size: 1.3rem; margin-bottom: 8px; }
+    .detay-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--soluk); }
+
+    .ariza-baslik { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .ariza-baslik h3 { font-size: 1.05rem; }
+    .meta { color: var(--soluk); font-size: 0.88rem; margin: 0; }
+    .aciklama { margin: 8px 0 14px; overflow-wrap: anywhere; }
+
+    .turlar { list-style: none; margin: 0 0 8px; padding: 0; }
+    .tur { border-left: 2px solid var(--kenar); padding: 2px 0 2px 14px; margin: 0 0 14px 4px; }
+    .tur-ust { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .tur-ust b { font-size: 0.82rem; letter-spacing: 0.08em; text-transform: uppercase; }
+    .tur p { margin: 2px 0; overflow-wrap: anywhere; }
+    .karar-satiri { margin-top: 8px; padding: 10px 12px; border-radius: var(--yaricap); background: var(--girdi); border: 1px solid var(--cizgi); }
+    .bekliyor { color: var(--soluk); font-style: italic; margin-top: 6px; }
+
+    .islem-formu { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--cizgi); }
+    .islem-formu .islem-baslik { margin: 0 0 12px; font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soluk); }
+    .islem-dugmeleri { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    .gecmis { list-style: none; margin: 0; padding: 0; }
+    .gecmis li { display: grid; grid-template-columns: 150px 1fr; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--cizgi); }
+    .gecmis li:last-child { border-bottom: 0; }
+    .gecmis time { color: var(--soluk); font-size: 0.88rem; }
+    .gecmis .kim { font-weight: 600; }
+    .gecmis .gecis { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.85rem; color: var(--soluk); }
+
+    /* ---------- Dar ekran (telefon) ---------- */
+    @media (max-width: 700px) {
+      main { padding-top: 16px; }
+      .kart { padding: 16px; }
+      .satir-form, .filtre { grid-template-columns: 1fr; }
+      .satir-form .btn, .filtre .btn { width: 100%; }
+
+      /* Tablo satırları kart olur; her hücrenin etiketi data-label'dan gelir */
+      thead { position: absolute; left: -9999px; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      tbody tr { padding: 12px 16px; border-bottom: 1px solid var(--cizgi); }
+      tbody tr:last-child { border-bottom: 0; }
+      td { padding: 4px 0; border: 0; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+      td::before { content: attr(data-label); color: var(--soluk); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; }
+      td.bos { display: block; }
+      td.bos::before { content: none; }
+
+      .gecmis li { grid-template-columns: 1fr; }
+      .marka small { display: none; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .btn, tbody tr.tiklanir { transition: background-color 0.15s ease, border-color 0.15s ease; }
+    }
+  </style>
 </head>
 <body>
-  <h1>IHA Rework Takip</h1>
+  <header class="ust-bar">
+    <div class="ust-bar-ic">
+      <h1 class="marka">İHA Rework Takip<small>BAKIM · REWORK · ONAY</small></h1>
+      <div id="kullanici-alani" class="kullanici-alani" hidden>
+        <div class="kullanici"><b id="kullanici-adi-gosterge"></b><span id="kullanici-rol-gosterge"></span></div>
+        <button id="cikis-dugmesi" class="btn btn-ikincil btn-kucuk" type="button">Çıkış</button>
+      </div>
+    </div>
+  </header>
 
-  <form id="giris-formu">
-    <input id="kullanici-adi" placeholder="Kullanıcı adı" required>
-    <input id="parola" type="password" placeholder="Parola" required>
-    <button type="submit">Giriş</button>
-  </form>
-  <p id="mesaj"></p>
-  <button id="cikis-dugmesi" type="button" hidden>Çıkış</button>
+  <main>
+    <!-- Genel bildirim satırı (oturum düştü, detay yüklenemedi vb.) -->
+    <p id="mesaj" class="bildirim" role="status" aria-live="polite"></p>
+
+    <!-- GİRİŞ -->
+    <form id="giris-formu" class="kart giris-karti">
+      <h2>Giriş</h2>
+      <p class="alt">Devam etmek için hesabınızla oturum açın.</p>
+      <div class="alan">
+        <label for="kullanici-adi">Kullanıcı adı</label>
+        <input id="kullanici-adi" autocomplete="username" maxlength="64" required>
+      </div>
+      <div class="alan">
+        <label for="parola">Parola</label>
+        <input id="parola" type="password" autocomplete="current-password" maxlength="256" required>
+      </div>
+      <button class="btn" type="submit" style="width:100%">Giriş yap</button>
+    </form>
+
+    <!-- LİSTE -->
     <div id="liste-alani" hidden>
-    <h2>İHA Listesi</h2>
-        <form id="yeni-iha-formu" hidden>
-      <h3>Yeni İHA</h3>
-      <input id="yeni-seri-no" placeholder="Seri no (örn. QD-26004)" required>
-      <input id="yeni-model" placeholder="Model" required>
-      <button type="submit">Kaydet</button>
-    </form>
-    <p id="form-mesaji"></p>
-        <form id="filtre-formu">
-      <input id="ara" placeholder="Seri no veya model ara">
-      <select id="durum-filtresi">
-        <option value="">Tüm durumlar</option>
-        <option value="arizasiz">Arızasız</option>
-        <option value="rework">Rework</option>
-        <option value="onay_beklemede">Onay beklemede</option>
-        <option value="tamamlandi">Tamamlandı</option>
-      </select>
-      <button type="submit">Ara</button>
-    </form>
-    <table border="1" cellpadding="6">
-      <thead>
-        <tr><th>Seri No</th><th>Model</th><th>Durum</th><th>Oluşturulma</th></tr>
-      </thead>
-      <tbody id="liste-govdesi"></tbody>
-    </table>
-  </div>
+      <form id="yeni-iha-formu" class="kart" hidden>
+        <h3>Yeni İHA kaydı</h3>
+        <div class="satir-form">
+          <div class="alan">
+            <label for="yeni-seri-no">Seri no</label>
+            <input id="yeni-seri-no" placeholder="örn. QD-26004" maxlength="32" required>
+          </div>
+          <div class="alan">
+            <label for="yeni-model">Model</label>
+            <input id="yeni-model" placeholder="örn. Quadcopter" maxlength="64" required>
+          </div>
+          <button class="btn" type="submit">Kaydet</button>
+        </div>
+        <p id="form-mesaji" class="bildirim" role="status" aria-live="polite" style="margin:14px 0 0"></p>
+      </form>
 
+      <div class="bolum-baslik">
+        <h2>İHA listesi</h2>
+        <span id="liste-sayac" class="sayac"></span>
+      </div>
+      <!-- CSV raporları: yalnızca yetkili rolünde görünür (asıl koruma sunucuda, 403) -->
+      <div id="rapor-alani" class="rapor-alani" hidden>
+        <a id="rapor-ariza" class="btn btn-ikincil btn-kucuk" href="/rapor/arizalar.csv">Arıza raporu (CSV)</a>
+        <a id="rapor-gecmis" class="btn btn-ikincil btn-kucuk" href="/rapor/gecmis.csv">İşlem geçmişi (CSV)</a>
+      </div>
+
+      <form id="filtre-formu" class="filtre">
+        <div class="alan">
+          <label for="ara">Ara</label>
+          <input id="ara" type="search" placeholder="Seri no veya model">
+        </div>
+        <div class="alan">
+          <label for="durum-filtresi">Durum</label>
+          <select id="durum-filtresi">
+            <option value="">Tüm durumlar</option>
+            <option value="arizasiz">Arızasız</option>
+            <option value="rework">Rework</option>
+            <option value="onay_beklemede">Onay bekliyor</option>
+            <option value="tamamlandi">Tamamlandı</option>
+          </select>
+        </div>
+        <button class="btn" type="submit">Ara</button>
+      </form>
+
+      <div class="tablo-kutu">
+        <table>
+          <caption>İHA listesi</caption>
+          <thead>
+            <tr><th scope="col">Seri no</th><th scope="col">Model</th><th scope="col">Durum</th><th scope="col">Oluşturulma</th></tr>
+          </thead>
+          <tbody id="liste-govdesi"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- DETAY -->
     <div id="detay-alani" hidden>
-    <button id="geri-dugmesi" type="button">← Listeye dön</button>
-    <h2 id="detay-baslik"></h2>
-        <form id="yeni-ariza-formu" hidden>
-      <h3>Yeni Arıza</h3>
-      <select id="ariza-parca">
-        <option value="motor">Motor</option>
-        <option value="govde">Gövde</option>
-        <option value="civata">Cıvata</option>
-        <option value="kamera">Kamera</option>
-        <option value="fc">FC</option>
-        <option value="esc">ESC</option>
-        <option value="diger">Diğer</option>
-      </select>
-      <input id="ariza-aciklama" placeholder="Açıklama" required>
-      <button type="submit">Arıza aç</button>
-    </form>
-    <p id="ariza-mesaji"></p>
-    <div id="ariza-listesi"></div>
-        <h3>İşlem Geçmişi</h3>
-    <ul id="gecmis-listesi"></ul>
-  </div>
+      <div class="detay-ust">
+        <button id="geri-dugmesi" class="btn btn-ikincil btn-kucuk" type="button">← Listeye dön</button>
+        <!-- Bu İHA'nın işlem geçmişi: yalnızca yetkili rolünde görünür (asıl koruma sunucuda, 403) -->
+        <a id="rapor-iha-gecmis" class="btn btn-ikincil btn-kucuk" href="#" hidden>İşlem geçmişi (CSV)</a>
+      </div>
+
+      <section class="kart detay-baslik-kart">
+        <h2 id="detay-baslik"></h2>
+        <div id="detay-alt" class="detay-alt"></div>
+      </section>
+
+      <p id="ariza-mesaji" class="bildirim" role="status" aria-live="polite"></p>
+
+      <form id="yeni-ariza-formu" class="kart" hidden>
+        <h3>Yeni arıza</h3>
+        <div class="alan">
+          <label for="ariza-parca">Arızalı parça</label>
+          <select id="ariza-parca" required>
+            <option value="" disabled selected>Seçiniz</option>
+            <option value="motor">Motor</option>
+            <option value="govde">Gövde</option>
+            <option value="civata">Cıvata</option>
+            <option value="kamera">Kamera</option>
+            <option value="fc">FC</option>
+            <option value="esc">ESC</option>
+            <option value="diger">Diğer</option>
+          </select>
+        </div>
+        <div class="alan">
+          <label for="ariza-aciklama">Açıklama</label>
+          <textarea id="ariza-aciklama" placeholder="Sorun nedir? Ne zaman, nasıl ortaya çıktı?" maxlength="1000" required></textarea>
+        </div>
+        <button class="btn" type="submit">Arıza aç</button>
+      </form>
+
+      <div class="bolum-baslik"><h2>Arızalar</h2></div>
+      <div id="ariza-listesi"></div>
+
+      <div class="bolum-baslik"><h2>İşlem geçmişi</h2></div>
+      <section class="kart">
+        <ul id="gecmis-listesi" class="gecmis"></ul>
+      </section>
+    </div>
+  </main>
 
   <script>
+    // Kullanıcıya gösterilen Türkçe etiketler. Sunucudan gelen değerler (motor, onay_beklemede...)
+    // aynen kalır; yalnızca ekranda okunur hâle çevrilir.
+    const ETIKET = {
+      // durumlar
+      arizasiz: "Arızasız", rework: "Rework", onay_beklemede: "Onay bekliyor", tamamlandi: "Tamamlandı",
+      acildi: "Açıldı", onaylandi: "Onaylandı", kayitli: "Kayıtlı",
+      // kararlar
+      onay: "Onaylandı", ret: "Reddedildi",
+      // parçalar
+      motor: "Motor", govde: "Gövde", civata: "Cıvata", kamera: "Kamera", fc: "FC", esc: "ESC", diger: "Diğer",
+      // müdahale sonuçları
+      duzeltildi: "Düzeltildi", parca_degisti: "Parça değiştirildi",
+      sorun_bulunamadi: "Sorun bulunamadı", duzeltilemedi: "Düzeltilemedi",
+      // roller
+      uretim: "Üretim / kalite", teknisyen: "Bakım teknisyeni", yetkili: "Onay yetkilisi",
+    };
+    const etiket = (anahtar) => ETIKET[anahtar] || anahtar;
+
     const form = document.getElementById("giris-formu");
     const mesaj = document.getElementById("mesaj");
 
-        let mevcutRol = null;
-        let acikIhaId = null;
+    let mevcutRol = null;
+    let acikIhaId = null;
 
-            function oturumDustu() {
+    // ---------- Küçük yardımcılar (hepsi textContent kullanır, innerHTML yok) ----------
+
+    function eleman(etiketAdi, metin, sinif) {
+      const e = document.createElement(etiketAdi);
+      if (metin !== undefined && metin !== null) e.textContent = metin;
+      if (sinif) e.className = sinif;
+      return e;
+    }
+
+    // Bildirim satırı: metin boşsa gizlenir (CSS :empty), tur "hata" ya da "basari" olabilir.
+    function bildir(kutu, metin, tur) {
+      kutu.textContent = metin || "";
+      if (tur) kutu.dataset.tur = tur; else delete kutu.dataset.tur;
+    }
+
+    function rozet(durum) {
+      const r = eleman("span", etiket(durum), "rozet");
+      r.dataset.durum = durum;
+      return r;
+    }
+
+    // Sunucu zamanları UTC saklar ("2026-10-29 01:25:00"). Ekranda tarayıcının saat dilimiyle gösterilir;
+    // üzerine gelince özgün UTC değeri görünür.
+    function zaman(metin) {
+      const t = eleman("time", metin);
+      const d = new Date(String(metin).replace(" ", "T") + "Z");
+      if (!isNaN(d)) {
+        t.textContent = d.toLocaleString("tr-TR", {
+          day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+        });
+        t.title = metin + " UTC";
+        t.dateTime = d.toISOString();
+      }
+      return t;
+    }
+
+    // Etiketli form alanı: <div class="alan"><label>…</label><kontrol></div>
+    function alan(etiketMetni, kontrol, id) {
+      kontrol.id = id;
+      const kutu = eleman("div", null, "alan");
+      const l = eleman("label", etiketMetni);
+      l.htmlFor = id;
+      kutu.append(l, kontrol);
+      return kutu;
+    }
+
+    // ---------- Oturum ----------
+
+    function girisGoster(kullaniciAdi, rol) {
+      mevcutRol = rol;
+      form.hidden = true;
+      document.getElementById("kullanici-adi-gosterge").textContent = kullaniciAdi;
+      document.getElementById("kullanici-rol-gosterge").textContent = etiket(rol);
+      document.getElementById("kullanici-alani").hidden = false;
+      bildir(mesaj, "");
+    }
+
+    function oturumDustu() {
       mevcutRol = null;
-            document.getElementById("filtre-formu").reset();
+      document.getElementById("filtre-formu").reset();
       form.hidden = false;
-      document.getElementById("cikis-dugmesi").hidden = true;
+      document.getElementById("kullanici-alani").hidden = true;
       document.getElementById("liste-alani").hidden = true;
       document.getElementById("detay-alani").hidden = true;
-      mesaj.textContent = "Oturum sona erdi, lütfen tekrar giriş yapın";
+      bildir(mesaj, "Oturum sona erdi, lütfen tekrar giriş yapın.", "hata");
     }
 
     async function gonder(yol, govde) {
@@ -90,17 +517,19 @@
         body: JSON.stringify(govde),
       });
       const veri = await yanit.json().catch(() => ({}));
-            if (yanit.status === 401) oturumDustu();
+      if (yanit.status === 401) oturumDustu();
       return { ok: yanit.ok, durum: yanit.status, veri };
     }
 
-        async function listeyiYukle() {
-           const parametreler = new URLSearchParams({
+    // ---------- Liste ----------
+
+    async function listeyiYukle() {
+      const parametreler = new URLSearchParams({
         ara: document.getElementById("ara").value,
         durum: document.getElementById("durum-filtresi").value,
       });
       const yanit = await fetch("/iha?" + parametreler);
-            if (yanit.status === 401) {
+      if (yanit.status === 401) {
         oturumDustu();
         return;
       }
@@ -108,41 +537,58 @@
       const govde = document.getElementById("liste-govdesi");
       govde.replaceChildren();
 
-           for (const iha of veri.ihalar) {
+      for (const iha of veri.ihalar) {
         const satir = document.createElement("tr");
+        satir.className = "tiklanir";
+        // Satırın her yerine tıklamak detayı açar; klavye için seri no gerçek bir düğmedir.
+        satir.addEventListener("click", () => {
+          bildir(document.getElementById("ariza-mesaji"), "");
+          detayAc(iha.id);
+        });
 
         const seriHucre = document.createElement("td");
-        const dugme = document.createElement("button");
+        seriHucre.dataset.label = "Seri no";
+        const dugme = eleman("button", iha.seri_no, "seri-dugme");
         dugme.type = "button";
-        dugme.textContent = iha.seri_no;
-        dugme.addEventListener("click", () => detayAc(iha.id));
         seriHucre.appendChild(dugme);
-        satir.appendChild(seriHucre);
 
-        for (const deger of [iha.model, iha.durum, iha.olusturulma_zamani]) {
-          const hucre = document.createElement("td");
-          hucre.textContent = deger;
-          satir.appendChild(hucre);
-        }
+        const modelHucre = eleman("td", iha.model);
+        modelHucre.dataset.label = "Model";
+
+        const durumHucre = document.createElement("td");
+        durumHucre.dataset.label = "Durum";
+        durumHucre.appendChild(rozet(iha.durum));
+
+        const zamanHucre = document.createElement("td");
+        zamanHucre.dataset.label = "Oluşturulma";
+        zamanHucre.appendChild(zaman(iha.olusturulma_zamani));
+
+        satir.append(seriHucre, modelHucre, durumHucre, zamanHucre);
         govde.appendChild(satir);
       }
-            if (veri.ihalar.length === 0) {
+      if (veri.ihalar.length === 0) {
         const satir = document.createElement("tr");
-        const hucre = eleman("td", "Kayıt bulunamadı");
+        const hucre = eleman("td", "Kayıt bulunamadı", "bos");
         hucre.colSpan = 4;
         satir.appendChild(hucre);
         govde.appendChild(satir);
       }
-            document.getElementById("yeni-iha-formu").hidden = (mevcutRol !== "uretim");
+      document.getElementById("liste-sayac").textContent = veri.ihalar.length + " kayıt";
+      document.getElementById("yeni-iha-formu").hidden = (mevcutRol !== "uretim");
+      // Arıza raporu, ekrandaki ara/durum filtresini aynen taşır.
+      document.getElementById("rapor-alani").hidden = (mevcutRol !== "yetkili");
+      document.getElementById("rapor-ariza").href = "/rapor/arizalar.csv?" + parametreler;
       document.getElementById("liste-alani").hidden = false;
     }
 
-        document.getElementById("filtre-formu").addEventListener("submit", (olay) => {
+    document.getElementById("filtre-formu").addEventListener("submit", (olay) => {
       olay.preventDefault();
       listeyiYukle();
     });
+    // Durum filtresi seçilince "Ara"ya basmadan yenilenir.
+    document.getElementById("durum-filtresi").addEventListener("change", listeyiYukle);
 
-        document.getElementById("yeni-iha-formu").addEventListener("submit", async (olay) => {
+    document.getElementById("yeni-iha-formu").addEventListener("submit", async (olay) => {
       olay.preventDefault();
       const sonuc = await gonder("/iha", {
         seri_no: document.getElementById("yeni-seri-no").value,
@@ -150,70 +596,78 @@
       });
       const formMesaji = document.getElementById("form-mesaji");
       if (!sonuc.ok) {
-        formMesaji.textContent = sonuc.veri.hata || "İşlem başarısız";
+        bildir(formMesaji, sonuc.veri.hata || "İşlem başarısız", "hata");
         return;
       }
-      formMesaji.textContent = "Kaydedildi: " + sonuc.veri.seri_no;
+      bildir(formMesaji, "Kaydedildi: " + sonuc.veri.seri_no, "basari");
       olay.target.reset();
       listeyiYukle();
     });
 
+    // ---------- Giriş / çıkış ----------
+
     form.addEventListener("submit", async (olay) => {
       olay.preventDefault();
+      const kullaniciAdi = document.getElementById("kullanici-adi").value;
       const yanit = await fetch("/giris", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          kullanici_adi: document.getElementById("kullanici-adi").value,
+          kullanici_adi: kullaniciAdi,
           parola: document.getElementById("parola").value,
         }),
       });
-      const veri = await yanit.json();
-           if (!yanit.ok) {
-        mesaj.textContent = veri.hata;
+      const veri = await yanit.json().catch(() => ({}));
+      if (!yanit.ok) {
+        bildir(mesaj, veri.hata || "Giriş başarısız", "hata");
         return;
       }
-      form.hidden = true;
-            document.getElementById("cikis-dugmesi").hidden = false;
-      mevcutRol = veri.rol;
-      mesaj.textContent = "Giriş başarılı, rol: " + veri.rol;
+      document.getElementById("parola").value = "";
+      girisGoster(kullaniciAdi, veri.rol);
       listeyiYukle();
     });
 
-        function eleman(etiket, metin) {
-      const e = document.createElement(etiket);
-      e.textContent = metin;
-      return e;
+    document.getElementById("cikis-dugmesi").addEventListener("click", async () => {
+      await gonder("/cikis", {});
+      location.reload();
+    });
+
+    async function acilistaOturumuKontrolEt() {
+      const yanit = await fetch("/ben");
+      if (!yanit.ok) return;
+      const veri = await yanit.json();
+      girisGoster(veri.kullanici_adi, veri.rol);
+      listeyiYukle();
     }
 
-        function mudahaleFormuOlustur(arizaId) {
-      const f = document.createElement("form");
+    // ---------- Müdahale ve karar formları ----------
+
+    function mudahaleFormuOlustur(arizaId) {
+      const f = eleman("form", null, "islem-formu");
+      f.appendChild(eleman("p", "Müdahale kaydet", "islem-baslik"));
 
       const sonucSecimi = document.createElement("select");
-      const secenekler = [
-        ["duzeltildi", "Düzeltildi"],
-        ["parca_degisti", "Parça değişti"],
-        ["sorun_bulunamadi", "Sorun bulunamadı"],
-        ["duzeltilemedi", "Düzeltilemedi"],
-      ];
-      for (const [deger, etiket] of secenekler) {
-        const o = document.createElement("option");
+      for (const deger of ["duzeltildi", "parca_degisti", "sorun_bulunamadi", "duzeltilemedi"]) {
+        const o = eleman("option", etiket(deger));
         o.value = deger;
-        o.textContent = etiket;
         sonucSecimi.appendChild(o);
       }
 
-      const notKutusu = document.createElement("input");
-      notKutusu.placeholder = "İşlem notu";
+      const notKutusu = document.createElement("textarea");
+      notKutusu.placeholder = "Ne yapıldı? Hangi parça, hangi ölçüm?";
+      notKutusu.maxLength = 2000;
       notKutusu.required = true;
 
-      const dugme = document.createElement("button");
+      const dugme = eleman("button", "Onaya gönder", "btn");
       dugme.type = "submit";
-      dugme.textContent = "Onaya gönder";
+      const hata = eleman("span", null, "form-hata");
+      hata.setAttribute("role", "alert");
 
-      const hata = document.createElement("span");
-
-      f.append(sonucSecimi, notKutusu, dugme, hata);
+      f.append(
+        alan("Sonuç", sonucSecimi, "m-sonuc-" + arizaId),
+        alan("İşlem notu", notKutusu, "m-not-" + arizaId),
+        dugme, hata
+      );
 
       f.addEventListener("submit", async (olay) => {
         olay.preventDefault();
@@ -225,32 +679,36 @@
           hata.textContent = s.veri.hata || "İşlem başarısız";
           return;
         }
-        detayAc(acikIhaId);
+        await detayAc(acikIhaId);
+        bildir(document.getElementById("ariza-mesaji"), "Müdahale kaydedildi, arıza onaya gönderildi.", "basari");
       });
       return f;
     }
 
-        function kararFormuOlustur(arizaId) {
-      const f = document.createElement("form");
+    function kararFormuOlustur(arizaId) {
+      const f = eleman("form", null, "islem-formu");
+      f.appendChild(eleman("p", "Karar ver", "islem-baslik"));
 
-      const gerekceKutusu = document.createElement("input");
-      gerekceKutusu.placeholder = "Gerekçe (ret için zorunlu)";
+      const gerekceKutusu = document.createElement("textarea");
+      gerekceKutusu.placeholder = "Ret için zorunlu, onayda isteğe bağlı";
+      gerekceKutusu.maxLength = 1000;
 
-      const onayDugmesi = document.createElement("button");
+      const onayDugmesi = eleman("button", "Onayla", "btn btn-onay");
       onayDugmesi.type = "button";
-      onayDugmesi.textContent = "Onayla";
-
-      const retDugmesi = document.createElement("button");
+      const retDugmesi = eleman("button", "Reddet", "btn btn-ret");
       retDugmesi.type = "button";
-      retDugmesi.textContent = "Reddet";
+      const dugmeler = eleman("div", null, "islem-dugmeleri");
+      dugmeler.append(onayDugmesi, retDugmesi);
 
-      const hata = document.createElement("span");
+      const hata = eleman("span", null, "form-hata");
+      hata.setAttribute("role", "alert");
 
-      f.append(gerekceKutusu, onayDugmesi, retDugmesi, hata);
+      f.append(alan("Gerekçe", gerekceKutusu, "k-gerekce-" + arizaId), dugmeler, hata);
 
       async function kararGonder(karar) {
         if (karar === "ret" && !gerekceKutusu.value.trim()) {
           hata.textContent = "Ret için gerekçe zorunlu";
+          gerekceKutusu.focus();
           return;
         }
         const s = await gonder("/ariza/" + arizaId + "/karar", {
@@ -261,7 +719,9 @@
           hata.textContent = s.veri.hata || "İşlem başarısız";
           return;
         }
-        detayAc(acikIhaId);
+        await detayAc(acikIhaId);
+        bildir(document.getElementById("ariza-mesaji"),
+          karar === "onay" ? "Arıza onaylandı." : "Arıza reddedildi, yeniden rework aşamasına döndü.", "basari");
       }
 
       onayDugmesi.addEventListener("click", () => kararGonder("onay"));
@@ -269,60 +729,109 @@
       return f;
     }
 
+    // ---------- Detay ----------
+
     async function detayAc(ihaId) {
-            acikIhaId = ihaId;
-            const [yanit, gecmisYaniti] = await Promise.all([
+      acikIhaId = ihaId;
+      const [yanit, gecmisYaniti] = await Promise.all([
         fetch("/iha/" + ihaId),
         fetch("/iha/" + ihaId + "/gecmis"),
       ]);
-            if (yanit.status === 401 || gecmisYaniti.status === 401) {
+      if (yanit.status === 401 || gecmisYaniti.status === 401) {
         oturumDustu();
         return;
       }
       if (!yanit.ok || !gecmisYaniti.ok) {
-        mesaj.textContent = "Detay yüklenemedi";
+        bildir(mesaj, "Detay yüklenemedi.", "hata");
         return;
       }
+      bildir(mesaj, "");
       const iha = await yanit.json();
       const gecmis = (await gecmisYaniti.json()).gecmis;
 
-      document.getElementById("detay-baslik").textContent =
-        iha.seri_no + " — " + iha.model + " [" + iha.durum + "]";
+      document.getElementById("detay-baslik").textContent = iha.seri_no;
+      const ihaRapor = document.getElementById("rapor-iha-gecmis");
+      ihaRapor.hidden = (mevcutRol !== "yetkili");
+      ihaRapor.href = "/iha/" + ihaId + "/gecmis.csv";
+      const alt = document.getElementById("detay-alt");
+      alt.replaceChildren(eleman("span", iha.model), rozet(iha.durum));
+      alt.appendChild(eleman("span", iha.arizalar.length + " arıza kaydı"));
 
       const arizaListesi = document.getElementById("ariza-listesi");
       arizaListesi.replaceChildren();
 
-      for (const ariza of iha.arizalar) {
-        const kutu = document.createElement("div");
-        kutu.appendChild(eleman("h3", ariza.parca + " — " + ariza.durum));
-        kutu.appendChild(eleman("p",
-          ariza.aciklama + " (" + ariza.acan + ", " + ariza.acilis_zamani + ")"));
+      if (iha.arizalar.length === 0) {
+        arizaListesi.appendChild(eleman("p", "Bu İHA için henüz arıza kaydı yok.", "kart bos"));
+      }
 
-        const ul = document.createElement("ul");
-        for (const m of ariza.mudahaleler) {
-          let metin = m.zaman + " " + m.teknisyen + ": " + m.sonuc + " — " + m.islem_notu;
+      for (const ariza of iha.arizalar) {
+        const kutu = eleman("section", null, "kart");
+
+        const baslik = eleman("div", null, "ariza-baslik");
+        baslik.append(eleman("h3", etiket(ariza.parca)), rozet(ariza.durum));
+        kutu.appendChild(baslik);
+
+        const meta = eleman("p", ariza.acan + " tarafından açıldı · ", "meta");
+        meta.appendChild(zaman(ariza.acilis_zamani));
+        kutu.appendChild(meta);
+        kutu.appendChild(eleman("p", ariza.aciklama, "aciklama"));
+
+        const ul = eleman("ul", null, "turlar");
+        ariza.mudahaleler.forEach((m, i) => {
+          const li = eleman("li", null, "tur");
+
+          const ust = eleman("div", null, "tur-ust");
+          ust.append(eleman("b", i === 0 ? "Müdahale" : "Yeniden müdahale"), eleman("span", etiket(m.sonuc)));
+          const kim = eleman("span", "· " + m.teknisyen + " tarafından yapıldı · ", "meta");
+          kim.appendChild(zaman(m.zaman));
+          ust.appendChild(kim);
+          li.appendChild(ust);
+          li.appendChild(eleman("p", m.islem_notu));
+
           if (m.karar) {
-            metin += " → " + m.yetkili + ": " + m.karar;
-            if (m.gerekce) metin += " (" + m.gerekce + ")";
+            const k = eleman("div", null, "karar-satiri");
+            const kUst = eleman("div", null, "tur-ust");
+            kUst.append(rozet(m.karar), eleman("span", m.yetkili + " tarafından"));
+            const kZaman = eleman("span", "· ", "meta");
+            kZaman.appendChild(zaman(m.karar_zamani));
+            kUst.appendChild(kZaman);
+            k.appendChild(kUst);
+            if (m.gerekce) k.appendChild(eleman("p", "Gerekçe: " + m.gerekce));
+            li.appendChild(k);
+          } else {
+            li.appendChild(eleman("p", "Karar bekleniyor", "bekliyor"));
           }
-          ul.appendChild(eleman("li", metin));
-        }
+          ul.appendChild(li);
+        });
         kutu.appendChild(ul);
-                if (mevcutRol === "teknisyen" && (ariza.durum === "acildi" || ariza.durum === "rework")) {
+
+        if (mevcutRol === "teknisyen" && (ariza.durum === "acildi" || ariza.durum === "rework")) {
           kutu.appendChild(mudahaleFormuOlustur(ariza.id));
         }
-                if (mevcutRol === "yetkili" && ariza.durum === "onay_beklemede") {
+        if (mevcutRol === "yetkili" && ariza.durum === "onay_beklemede") {
           kutu.appendChild(kararFormuOlustur(ariza.id));
         }
         arizaListesi.appendChild(kutu);
       }
 
-            const gecmisListesi = document.getElementById("gecmis-listesi");
+      const gecmisListesi = document.getElementById("gecmis-listesi");
       gecmisListesi.replaceChildren();
       for (const olay of gecmis) {
-        gecmisListesi.appendChild(
-          eleman("li", olay.zaman + " — " + olay.kullanici + ": " + olay.aciklama));
+        const li = document.createElement("li");
+        li.appendChild(zaman(olay.zaman));
+
+        const sag = document.createElement("div");
+        sag.append(eleman("span", olay.kullanici, "kim"), eleman("span", " — " + olay.metin));
+        if (olay.yeni_durum) {
+          const gecis = eleman("div", null, "gecis");
+          if (olay.eski_durum) gecis.append(rozet(olay.eski_durum), eleman("span", "→"));
+          gecis.appendChild(rozet(olay.yeni_durum));
+          sag.appendChild(gecis);
+        }
+        li.appendChild(sag);
+        gecmisListesi.appendChild(li);
       }
+
       document.getElementById("yeni-ariza-formu").hidden = (mevcutRol !== "uretim");
       document.getElementById("liste-alani").hidden = true;
       document.getElementById("detay-alani").hidden = false;
@@ -331,10 +840,10 @@
     document.getElementById("geri-dugmesi").addEventListener("click", () => {
       document.getElementById("detay-alani").hidden = true;
       document.getElementById("liste-alani").hidden = false;
-            listeyiYukle();
+      listeyiYukle();
     });
 
-        document.getElementById("yeni-ariza-formu").addEventListener("submit", async (olay) => {
+    document.getElementById("yeni-ariza-formu").addEventListener("submit", async (olay) => {
       olay.preventDefault();
       const sonuc = await gonder("/iha/" + acikIhaId + "/ariza", {
         parca: document.getElementById("ariza-parca").value,
@@ -342,31 +851,15 @@
       });
       const arizaMesaji = document.getElementById("ariza-mesaji");
       if (!sonuc.ok) {
-        arizaMesaji.textContent = sonuc.veri.hata || "İşlem başarısız";
+        bildir(arizaMesaji, sonuc.veri.hata || "İşlem başarısız", "hata");
         return;
       }
-      arizaMesaji.textContent = "Arıza açıldı";
       olay.target.reset();
-      detayAc(acikIhaId);
+      await detayAc(acikIhaId);
+      bildir(arizaMesaji, "Arıza açıldı.", "basari");
     });
 
-        document.getElementById("cikis-dugmesi").addEventListener("click", async () => {
-      await gonder("/cikis", {});
-      location.reload();
-    });
-
-        async function acilistaOturumuKontrolEt() {
-      const yanit = await fetch("/ben");
-      if (!yanit.ok) return;
-      const veri = await yanit.json();
-      form.hidden = true;
-            document.getElementById("cikis-dugmesi").hidden = false;
-      mevcutRol = veri.rol;
-      mesaj.textContent = "Giriş yapıldı: " + veri.kullanici_adi + " (" + veri.rol + ")";
-      listeyiYukle();
-    }
     acilistaOturumuKontrolEt();
-
   </script>
 </body>
 </html>

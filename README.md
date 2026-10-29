@@ -100,6 +100,22 @@ Yalnızca test içindir, gerçek parola değildir.
 | QD-26002 | Kamera + cıvata: kamera onaylandı, cıvata açık | İHA kapanmaz (`rework`) |
 | QD-26003 | FC açılmıyor: müdahale, gerekçeli ret | `rework`'e döner, geçmiş korunur |
 
+## CSV raporları (yalnızca `yetkili`)
+
+Liste ekranında `yetkili` rolü iki rapor indirebilir. Oturum yoksa 401, rol `yetkili` değilse 403 döner;
+düğmeleri gizlemek güvenlik sayılmaz, koruma sunucudadır.
+
+| Adres | İçerik |
+|---|---|
+| `GET /rapor/arizalar.csv` | Her satır bir arıza. Arızası olmayan İHA'lar da gelir (arıza sütunları boş). Liste ekranındaki `ara` ve `durum` filtresi uygulanır (`?ara=qd&durum=rework`). |
+| `GET /rapor/gecmis.csv` | Tüm işlem geçmişi (`olay_gecmisi`), filtresiz; her satır bir olay ve ilgili İHA'nın seri numarası. |
+| `GET /iha/<id>/gecmis.csv` | Tek bir İHA'nın işlem geçmişi (İHA detay ekranındaki düğme). |
+
+- Sütunlar `Personel`, `Açıklama` gibi okunur başlıklıdır; ayraç `;` ve dosya UTF-8 BOM'ludur: Türkçe Excel çift tıklamayla doğru açar.
+- Zamanlar Türkiye saatiyle (UTC+3) yazılır; veritabanında UTC saklanır. Sütun başlığında saat dilimi yazmaz.
+- **CSV enjeksiyonu önlemi:** Excel `=`, `+`, `-`, `@` ile başlayan hücreyi formül sayar. Böyle başlayan metinlerin
+  başına `'` konur (ör. arıza açıklaması `=HYPERLINK(...)` ise).
+
 ## Testler
 
 Birim testler (sunucu gerekmez, geçici veritabanı kullanır):
@@ -166,7 +182,7 @@ Tablolar: `kullanici`, `oturum`, `iha`, `ariza`, `mudahale`, `karar`, `olay_gecm
   `/giris` ve `/cikis` gövde gerektirmediği için yalnızca `SameSite=Lax`'a dayanır.
 - **Giriş denemesi sınırı (rate limit) yok.**
 - **Süresi dolan oturum satırları temizlenmiyor.** Süresi dolmuş oturum kullanılamaz, ama satır tabloda kalır.
-- **Zamanlar UTC** saklanır ve öyle gösterilir.
+- **Zamanlar** veritabanında UTC saklanır. Arayüz tarayıcının saat dilimiyle, CSV raporları sabit UTC+3 (Türkiye saati) ile gösterir.
 - **`olay_gecmisi.kayit_id` çok biçimli:** yabancı anahtar yoktur, kaydın varlığı kodda kontrol edilir.
 - **Append-only koruması uygulama düzeyindedir.** Trigger'lar uygulama ve normal SQL erişimine karşı korur,
   veritabanı dosyasına doğrudan erişimi olan biri trigger'ı kaldırabilir. Tam çözüm (hash zinciri ya da dış log)

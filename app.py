@@ -1,10 +1,14 @@
+import csv
 import hashlib
+import io
 import os
+import re
 import secrets
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 
-from flask import Flask, g, request, session, jsonify, redirect
+from flask import Flask, Response, g, request, session, jsonify, redirect
 from werkzeug.security import check_password_hash
 
 from db import get_db
@@ -40,13 +44,19 @@ def uzun_alan(**alanlar):
     return None
 
 
+ALAN_ADLARI = {
+    "kullanici_adi": "Kullanıcı adı", "parola": "Parola", "seri_no": "Seri no", "model": "Model",
+    "aciklama": "Açıklama", "islem_notu": "İşlem notu", "gerekce": "Gerekçe",
+}
+
+
 def uzunluk_hatasi(ad):
-    return jsonify(hata=f"{ad} en fazla {SINIRLAR[ad]} karakter olabilir"), 400
+    return jsonify(hata=f"{ALAN_ADLARI[ad]} en fazla {SINIRLAR[ad]} karakter olabilir"), 400
 
 
 @app.errorhandler(413)
 def govde_cok_buyuk(_hata):
-    return jsonify(hata="Istek govdesi cok buyuk"), 413
+    return jsonify(hata="İstek gövdesi çok büyük"), 413
 
 
 @app.after_request
@@ -92,7 +102,7 @@ def giris_gerekli(f):
     def sarmal(*args, **kwargs):
         kullanici = mevcut_kullanici()
         if kullanici is None:
-            return jsonify(hata="Giris gerekli"), 401
+            return jsonify(hata="Giriş gerekli"), 401
         g.kullanici = kullanici
         return f(*args, **kwargs)
     return sarmal
@@ -107,7 +117,7 @@ def rol_gerekli(*roller):
         @wraps(f)
         def kontrol(*args, **kwargs):
             if g.kullanici["rol"] not in roller:
-                return jsonify(hata="Bu islem icin yetkin yok"), 403
+                return jsonify(hata="Bu işlem için yetkiniz yok"), 403
             return f(*args, **kwargs)
         return giris_gerekli(kontrol)
     return dekorator
@@ -120,9 +130,9 @@ def giris():
     parola = veri.get("parola", "")
 
     if not isinstance(kullanici_adi, str) or not isinstance(parola, str):
-        return jsonify(hata="Gecersiz istek"), 400
+        return jsonify(hata="Geçersiz istek"), 400
     if not kullanici_adi or not parola:
-        return jsonify(hata="Kullanici adi ve parola gerekli"), 400
+        return jsonify(hata="Kullanıcı adı ve parola gerekli"), 400
     ad = uzun_alan(kullanici_adi=kullanici_adi, parola=parola)
     if ad:
         return uzunluk_hatasi(ad)
@@ -136,7 +146,7 @@ def giris():
     # Kullanici yoksa da parola yanlissa da ayni mesaj: kullanici sayimini onler.
     if satir is None or not check_password_hash(satir["parola_hash"], parola):
         conn.close()
-        return jsonify(hata="Kullanici adi veya parola hatali"), 401
+        return jsonify(hata="Kullanıcı adı veya parola hatalı"), 401
 
     jeton = secrets.token_urlsafe(32)
     conn.execute(
@@ -149,7 +159,7 @@ def giris():
 
     session.clear()
     session["jeton"] = jeton
-    return jsonify(mesaj="Giris basarili", rol=satir["rol"])
+    return jsonify(mesaj="Giriş başarılı", rol=satir["rol"])
 
 
 @app.post("/cikis")
@@ -161,7 +171,7 @@ def cikis():
         conn.commit()
         conn.close()
     session.clear()
-    return jsonify(mesaj="Cikis yapildi")
+    return jsonify(mesaj="Çıkış yapıldı")
 
 
 @app.get("/")
@@ -189,7 +199,7 @@ def iha_ekle():
 
     if (not isinstance(seri_no, str) or not isinstance(model, str)
             or not seri_no.strip() or not model.strip()):
-        return jsonify(hata="seri_no ve model gerekli"), 400
+        return jsonify(hata="Seri no ve model gerekli"), 400
     # Seri no buyuk harfe cevrilir: 'qd-26001' ile 'QD-26001' ayni IHA'dir.
     # (Veritabaninda da UNIQUE ... COLLATE NOCASE var; asil garanti orasi.)
     seri_no = seri_no.strip().upper()
@@ -214,7 +224,7 @@ def iha_ekle():
         conn.commit()
     except sqlite3.IntegrityError:
         conn.rollback()
-        return jsonify(hata="Bu seri numarasi zaten kayitli"), 409
+        return jsonify(hata="Bu seri numarası zaten kayıtlı"), 409
     finally:
         conn.close()
 
@@ -232,7 +242,7 @@ def ariza_ac(iha_id):
     aciklama = veri.get("aciklama", "")
 
     if parca not in PARCALAR or not isinstance(aciklama, str) or not aciklama.strip():
-        return jsonify(hata="Gecerli parca ve aciklama gerekli"), 400
+        return jsonify(hata="Geçerli bir parça seçin ve açıklama yazın"), 400
     if uzun_alan(aciklama=aciklama.strip()):
         return uzunluk_hatasi("aciklama")
 
@@ -240,7 +250,7 @@ def ariza_ac(iha_id):
     try:
         iha = conn.execute("SELECT id FROM iha WHERE id = ?", (iha_id,)).fetchone()
         if iha is None:
-            return jsonify(hata="IHA bulunamadi"), 404
+            return jsonify(hata="İHA bulunamadı"), 404
 
         cur = conn.execute(
             "INSERT INTO ariza (iha_id, parca, aciklama, acan_id) VALUES (?, ?, ?, ?)",
@@ -272,7 +282,7 @@ def mudahale_ekle(ariza_id):
 
     if (sonuc not in SONUCLAR or not isinstance(islem_notu, str)
             or not islem_notu.strip()):
-        return jsonify(hata="Gecerli sonuc ve islem_notu gerekli"), 400
+        return jsonify(hata="Geçerli bir sonuç seçin ve işlem notu yazın"), 400
     if uzun_alan(islem_notu=islem_notu.strip()):
         return uzunluk_hatasi("islem_notu")
 
@@ -282,11 +292,11 @@ def mudahale_ekle(ariza_id):
             "SELECT id, durum FROM ariza WHERE id = ?", (ariza_id,)
         ).fetchone()
         if ariza is None:
-            return jsonify(hata="Ariza bulunamadi"), 404
+            return jsonify(hata="Arıza bulunamadı"), 404
 
         eski_durum = ariza["durum"]
         if eski_durum not in MUDAHALE_ACIK_DURUMLAR:
-            return jsonify(hata=f"Bu durumda ({eski_durum}) mudahale eklenemez"), 409
+            return jsonify(hata=f"Bu arıza şu an '{etiket(eski_durum)}' durumunda, müdahale eklenemez"), 409
 
         # Kosullu UPDATE: durum hala okudugumuz durumsa gecis yapilir.
         cur = conn.execute(
@@ -295,7 +305,7 @@ def mudahale_ekle(ariza_id):
         )
         if cur.rowcount == 0:
             conn.rollback()
-            return jsonify(hata="Ariza durumu bu arada degisti"), 409
+            return jsonify(hata="Arıza durumu bu arada değişti"), 409
 
         cur = conn.execute(
             "INSERT INTO mudahale (ariza_id, teknisyen_id, islem_notu, sonuc) "
@@ -335,13 +345,13 @@ def karar_ver(ariza_id):
     gerekce = veri.get("gerekce")
 
     if karar not in KARARLAR:
-        return jsonify(hata="karar 'onay' veya 'ret' olmali"), 400
+        return jsonify(hata="Karar 'onay' veya 'ret' olmalı"), 400
     if gerekce is not None and not isinstance(gerekce, str):
-        return jsonify(hata="gerekce metin olmali"), 400
+        return jsonify(hata="Gerekçe metin olmalı"), 400
     if isinstance(gerekce, str):
         gerekce = gerekce.strip() or None
     if karar == "ret" and gerekce is None:
-        return jsonify(hata="Ret icin gerekce zorunlu"), 400
+        return jsonify(hata="Ret için gerekçe zorunlu"), 400
     if gerekce is not None and uzun_alan(gerekce=gerekce):
         return uzunluk_hatasi("gerekce")
 
@@ -351,9 +361,9 @@ def karar_ver(ariza_id):
             "SELECT id, durum FROM ariza WHERE id = ?", (ariza_id,)
         ).fetchone()
         if ariza is None:
-            return jsonify(hata="Ariza bulunamadi"), 404
+            return jsonify(hata="Arıza bulunamadı"), 404
         if ariza["durum"] != "onay_beklemede":
-            return jsonify(hata=f"Bu durumda ({ariza['durum']}) karar verilemez"), 409
+            return jsonify(hata=f"Bu arıza şu an '{etiket(ariza['durum'])}' durumunda, karar verilemez"), 409
 
         # Karar, istemciden gelen bir id'ye degil, arizanin EN SON mudahalesine baglanir.
         # onay_beklemede durumu bu mudahalenin karari henuz verilmedigini garanti eder.
@@ -362,7 +372,7 @@ def karar_ver(ariza_id):
             (ariza_id,),
         ).fetchone()
         if mudahale is None:
-            return jsonify(hata="Karar verilecek mudahale bulunamadi"), 409
+            return jsonify(hata="Karar verilecek müdahale bulunamadı"), 409
         mudahale_id = mudahale["id"]
 
         yeni_durum = "onaylandi" if karar == "onay" else "rework"
@@ -373,7 +383,7 @@ def karar_ver(ariza_id):
         )
         if cur.rowcount == 0:
             conn.rollback()
-            return jsonify(hata="Ariza durumu bu arada degisti"), 409
+            return jsonify(hata="Arıza durumu bu arada değişti"), 409
 
         try:
             cur = conn.execute(
@@ -383,7 +393,7 @@ def karar_ver(ariza_id):
             )
         except sqlite3.IntegrityError:
             conn.rollback()
-            return jsonify(hata="Bu mudahale icin karar zaten verilmis"), 409
+            return jsonify(hata="Bu müdahale için karar zaten verilmiş"), 409
         karar_id = cur.lastrowid
 
         aciklama = f"Karar: {karar} (mudahale {mudahale_id})"
@@ -423,7 +433,7 @@ def iha_detay(iha_id):
             (iha_id,),
         ).fetchone()
         if iha is None:
-            return jsonify(hata="IHA bulunamadi"), 404
+            return jsonify(hata="İHA bulunamadı"), 404
 
         arizalar = conn.execute(
             "SELECT a.id, a.parca, a.aciklama, a.durum, a.acilis_zamani, "
@@ -461,6 +471,25 @@ def iha_detay(iha_id):
 IHA_DURUMLARI = ("arizasiz", "rework", "onay_beklemede", "tamamlandi")
 
 
+def iha_filtresi(ara, durum):
+    """Liste ve CSV raporu ayni filtreyi kullansin diye tek yerde tutulur.
+
+    (WHERE'e eklenecek metin, ? degerleri) dondurur. Metne yalnizca SABIT parcalar
+    eklenir; kullanicidan gelen deger her zaman ? ile ayri gider (SQL enjeksiyonu yok).
+    Sorgudaki sutun adlari iha_durum_v'ninkilerdir (seri_no, model, durum).
+    """
+    kosul = ""
+    parametreler = []
+    if ara:
+        kosul += (" AND (instr(lower(seri_no), lower(?)) > 0"
+                  " OR instr(lower(model), lower(?)) > 0)")
+        parametreler.extend([ara, ara])
+    if durum:
+        kosul += " AND durum = ?"
+        parametreler.append(durum)
+    return kosul, parametreler
+
+
 @app.get("/iha")
 @giris_gerekli
 def iha_listele():
@@ -468,19 +497,11 @@ def iha_listele():
     durum = request.args.get("durum", "").strip()
 
     if durum and durum not in IHA_DURUMLARI:
-        return jsonify(hata="Gecersiz durum filtresi"), 400
+        return jsonify(hata="Geçersiz durum filtresi"), 400
 
+    kosul, parametreler = iha_filtresi(ara, durum)
     sorgu = ("SELECT id, seri_no, model, olusturulma_zamani, durum "
-             "FROM iha_durum_v WHERE 1 = 1")
-    parametreler = []
-    if ara:
-        sorgu += (" AND (instr(lower(seri_no), lower(?)) > 0"
-                  " OR instr(lower(model), lower(?)) > 0)")
-        parametreler.extend([ara, ara])
-    if durum:
-        sorgu += " AND durum = ?"
-        parametreler.append(durum)
-    sorgu += " ORDER BY id DESC"
+             "FROM iha_durum_v WHERE 1 = 1" + kosul + " ORDER BY id DESC")
 
     conn = get_db()
     try:
@@ -489,24 +510,96 @@ def iha_listele():
         conn.close()
     return jsonify(ihalar=[dict(s) for s in satirlar])
 
+# ---------------------------------------------------------------------------
+# Islem gecmisi: okunur metin
+# ---------------------------------------------------------------------------
+
+# Ekranda ve raporlarda okunur etiketler; veritabanindaki degerler degismez.
+ETIKETLER = {
+    "arizasiz": "Arızasız", "rework": "Rework", "onay_beklemede": "Onay bekliyor",
+    "tamamlandi": "Tamamlandı", "acildi": "Açıldı", "onaylandi": "Onaylandı", "kayitli": "Kayıtlı",
+    "motor": "Motor", "govde": "Gövde", "civata": "Cıvata", "kamera": "Kamera",
+    "fc": "FC", "esc": "ESC", "diger": "Diğer",
+    "duzeltildi": "Düzeltildi", "parca_degisti": "Parça değiştirildi",
+    "sorun_bulunamadi": "Sorun bulunamadı", "duzeltilemedi": "Düzeltilemedi",
+    "onay": "Onaylandı", "ret": "Reddedildi",
+}
+
+
+def etiket(deger):
+    return ETIKETLER.get(deger, deger)
+
+
+# Turkiye 2016'dan beri sabit UTC+3 kullaniyor (yaz/kis saati yok); ek paket gerekmez.
+TURKIYE_SAATI = timezone(timedelta(hours=3))
+
+
+def yerel_zaman(utc_metin):
+    """'2026-10-29 21:52:35' (UTC, veritabani) -> '30.10.2026 00:52' (Turkiye saati)."""
+    if not utc_metin:
+        return ""
+    try:
+        d = datetime.strptime(utc_metin, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return utc_metin
+    return d.astimezone(TURKIYE_SAATI).strftime("%d.%m.%Y %H:%M")
+
+
+def olay_metni(s):
+    """Bir olay satirini kullanicinin okuyacagi tek cumleye cevirir (kod ve numara yok).
+
+    Veritabaninda saklanan 'aciklama' metnine dokunulmaz (denetim izi oldugu gibi kalir);
+    okunur metin, olayin bagli oldugu kayitlardan gosterim aninda uretilir.
+    """
+    tur = s["kayit_turu"]
+    parca = etiket(s["parca"]) if s["parca"] else "Bilinmeyen parça"
+    if tur == "iha":
+        return "İHA kaydedildi"
+    if tur == "ariza":
+        return {
+            "acildi": f"{parca} arızası açıldı",
+            "onay_beklemede": f"{parca} arızası onaya gönderildi",
+            "onaylandi": f"{parca} arızası onaylandı",
+            "rework": f"{parca} arızası reddedildi, yeniden rework aşamasına döndü",
+        }.get(s["yeni_durum"], f"{parca} arızası güncellendi")
+    if tur == "mudahale":
+        return f"{parca} arızasına müdahale yapıldı: {etiket(s['sonuc'])}"
+    if tur == "karar":
+        metin = f"{parca} arızası için karar: {etiket(s['karar'])}"
+        if s["gerekce"]:
+            metin += f". Gerekçe: {s['gerekce']}"
+        return metin
+    return s["aciklama"]
+
+
+# kayit_id cok bicimli oldugu icin (FK yok) her olay, turune gore dogru kayda baglanir:
+#   iha -> iha | ariza -> ariza -> iha | mudahale -> mudahale -> ariza -> iha
+#   karar -> karar -> mudahale -> ariza -> iha
+# :iha bos (NULL) ise tum olaylar, doluysa yalnizca o IHA'nin olaylari gelir.
 GECMIS_SORGUSU = """
 SELECT o.id, o.zaman, u.kullanici_adi AS kullanici, o.kayit_turu, o.kayit_id,
-       o.eski_durum, o.yeni_durum, o.aciklama
+       o.eski_durum, o.yeni_durum, o.aciklama,
+       i.id AS iha_id, i.seri_no, a.parca, m.sonuc, k.karar, k.gerekce
 FROM olay_gecmisi o
 JOIN kullanici u ON u.id = o.kullanici_id
-WHERE (o.kayit_turu = 'iha' AND o.kayit_id = :iha)
-   OR (o.kayit_turu = 'ariza' AND o.kayit_id IN (
-         SELECT id FROM ariza WHERE iha_id = :iha))
-   OR (o.kayit_turu = 'mudahale' AND o.kayit_id IN (
-         SELECT m.id FROM mudahale m JOIN ariza a ON a.id = m.ariza_id
-         WHERE a.iha_id = :iha))
-   OR (o.kayit_turu = 'karar' AND o.kayit_id IN (
-         SELECT k.id FROM karar k
-         JOIN mudahale m ON m.id = k.mudahale_id
-         JOIN ariza a ON a.id = m.ariza_id
-         WHERE a.iha_id = :iha))
+LEFT JOIN karar k    ON o.kayit_turu = 'karar' AND k.id = o.kayit_id
+LEFT JOIN mudahale m ON m.id = CASE o.kayit_turu
+                                   WHEN 'mudahale' THEN o.kayit_id
+                                   WHEN 'karar'    THEN k.mudahale_id END
+LEFT JOIN ariza a    ON a.id = CASE o.kayit_turu
+                                   WHEN 'ariza'    THEN o.kayit_id
+                                   WHEN 'mudahale' THEN m.ariza_id
+                                   WHEN 'karar'    THEN m.ariza_id END
+LEFT JOIN iha i      ON i.id = CASE o.kayit_turu
+                                   WHEN 'iha' THEN o.kayit_id
+                                   ELSE a.iha_id END
+WHERE :iha IS NULL OR i.id = :iha
 ORDER BY o.zaman, o.id
 """
+
+
+def gecmis_satirlari(conn, iha_id=None):
+    return conn.execute(GECMIS_SORGUSU, {"iha": iha_id}).fetchall()
 
 
 @app.get("/iha/<int:iha_id>/gecmis")
@@ -515,8 +608,123 @@ def iha_gecmis(iha_id):
     conn = get_db()
     try:
         if conn.execute("SELECT 1 FROM iha WHERE id = ?", (iha_id,)).fetchone() is None:
-            return jsonify(hata="IHA bulunamadi"), 404
-        satirlar = conn.execute(GECMIS_SORGUSU, {"iha": iha_id}).fetchall()
+            return jsonify(hata="İHA bulunamadı"), 404
+        satirlar = gecmis_satirlari(conn, iha_id)
     finally:
         conn.close()
-    return jsonify(gecmis=[dict(s) for s in satirlar])
+    return jsonify(gecmis=[{**dict(s), "metin": olay_metni(s)} for s in satirlar])
+
+
+# ---------------------------------------------------------------------------
+# CSV raporlari (yalnizca 'yetkili')
+# ---------------------------------------------------------------------------
+
+def csv_hucre(deger):
+    """Hucre degerini CSV'ye guvenle yazilacak metne cevirir.
+
+    Excel, '=', '+', '-', '@' (ve sekme / satir basi) ile baslayan hucreyi FORMUL sayar.
+    Bir ariza aciklamasi '=HYPERLINK(...)' ile baslarsa rapor acilinca calisabilir
+    (CSV enjeksiyonu). Basina ' koymak hucreyi duz metne cevirir.
+    """
+    if deger is None:
+        return ""
+    metin = str(deger)
+    if metin and metin[0] in "=+-@\t\r":
+        return "'" + metin
+    return metin
+
+
+def dosya_adi_parcasi(metin):
+    """Kullanici girdisini (seri no) dosya adinda guvenle kullanmak icin sadelestirir.
+
+    Aksi halde seri numarasindaki tirnak ya da ; Content-Disposition basligini bozabilir.
+    """
+    return re.sub(r"[^A-Za-z0-9._-]", "_", metin)
+
+
+def csv_yaniti(dosya_oneki, basliklar, satirlar):
+    """Satirlari CSV'ye cevirip tarayicinin INDIRECEGI bir yanit dondurur.
+
+    - delimiter=';'   : Turkce Excel'de liste ayraci noktali virgul.
+    - BOM (dosya basinda UTF-8 isareti): Excel, UTF-8 oldugunu bundan anlar; yoksa Turkce harfler bozulur.
+    - csv.writer      : icinde ; " ya da satir sonu olan metinleri kendisi tirnaklar.
+    """
+    cikti = io.StringIO()
+    yazici = csv.writer(cikti, delimiter=";", lineterminator="\r\n")
+    yazici.writerow(basliklar)
+    for satir in satirlar:
+        yazici.writerow([csv_hucre(h) for h in satir])
+    damga = datetime.now(TURKIYE_SAATI).strftime("%Y%m%d-%H%M")
+    return Response(
+        "\ufeff" + cikti.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{dosya_oneki}-{damga}.csv"'},
+    )
+
+
+def gecmis_csv(satirlar, dosya_oneki):
+    basliklar = ["Olay no", "Zaman", "Seri no", "Personel", "Açıklama", "Eski durum", "Yeni durum"]
+    veri = [(s["id"], yerel_zaman(s["zaman"]), s["seri_no"], s["kullanici"], olay_metni(s),
+             etiket(s["eski_durum"]), etiket(s["yeni_durum"]))
+            for s in satirlar]
+    return csv_yaniti(dosya_oneki, basliklar, veri)
+
+
+@app.get("/rapor/arizalar.csv")
+@rol_gerekli("yetkili")
+def rapor_arizalar():
+    ara = request.args.get("ara", "").strip()
+    durum = request.args.get("durum", "").strip()
+    if durum and durum not in IHA_DURUMLARI:
+        return jsonify(hata="Geçersiz durum filtresi"), 400
+
+    kosul, parametreler = iha_filtresi(ara, durum)
+    # Filtre IC sorguda, IHA'ya uygulanir; sonra arizalar LEFT JOIN ile baglanir.
+    # LEFT JOIN: arizasi olmayan IHA da rapordan dusmez (ariza sutunlari bos gelir).
+    sorgu = (
+        "SELECT v.seri_no, v.model, v.durum, a.parca, a.durum, a.aciklama, "
+        "       u.kullanici_adi, a.acilis_zamani, "
+        "       CASE WHEN a.id IS NULL THEN NULL "
+        "            ELSE (SELECT COUNT(*) FROM mudahale m WHERE m.ariza_id = a.id) END "
+        "FROM (SELECT id, seri_no, model, durum FROM iha_durum_v WHERE 1 = 1" + kosul + ") v "
+        "LEFT JOIN ariza a ON a.iha_id = v.id "
+        "LEFT JOIN kullanici u ON u.id = a.acan_id "
+        "ORDER BY v.id DESC, a.id"
+    )
+    conn = get_db()
+    try:
+        satirlar = conn.execute(sorgu, parametreler).fetchall()
+    finally:
+        conn.close()
+
+    basliklar = ["Seri no", "Model", "İHA durumu", "Parça", "Arıza durumu",
+                 "Arıza açıklaması", "Personel", "Açılış", "Müdahale sayısı"]
+    veri = [(s[0], s[1], etiket(s[2]), etiket(s[3]), etiket(s[4]), s[5], s[6],
+             yerel_zaman(s[7]), s[8])
+            for s in satirlar]
+    return csv_yaniti("ariza-raporu", basliklar, veri)
+
+
+@app.get("/rapor/gecmis.csv")
+@rol_gerekli("yetkili")
+def rapor_gecmis():
+    conn = get_db()
+    try:
+        satirlar = gecmis_satirlari(conn)
+    finally:
+        conn.close()
+    return gecmis_csv(satirlar, "islem-gecmisi")
+
+
+@app.get("/iha/<int:iha_id>/gecmis.csv")
+@rol_gerekli("yetkili")
+def iha_gecmis_csv(iha_id):
+    conn = get_db()
+    try:
+        iha = conn.execute("SELECT seri_no FROM iha WHERE id = ?", (iha_id,)).fetchone()
+        if iha is None:
+            return jsonify(hata="İHA bulunamadı"), 404
+        satirlar = gecmis_satirlari(conn, iha_id)
+    finally:
+        conn.close()
+    return gecmis_csv(satirlar, "islem-gecmisi-" + dosya_adi_parcasi(iha["seri_no"]))

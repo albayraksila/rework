@@ -101,7 +101,7 @@ class GirdiSiniriTesti(unittest.TestCase):
         govde = '{"seri_no": "QD-BUYUK", "model": "' + "x" * (40 * 1024) + '"}'
         r = c.post("/iha", data=govde, content_type="application/json")
         self.assertEqual(r.status_code, 413)
-        self.assertEqual(r.get_json()["hata"], "Istek govdesi cok buyuk")
+        self.assertEqual(r.get_json()["hata"], "İstek gövdesi çok büyük")
 
 
 if __name__ == "__main__":

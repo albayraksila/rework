@@ -34,7 +34,7 @@ class ArizaTesti(unittest.TestCase):
         cls.iha_id = r.get_json()["id"]
 
     def test_gecerli_ariza_201(self):
-        r = self.uretim.post(f"/iha/{self.iha_id}/ariza", json={"parca": "kamera", "aciklama": "goruntu yok"})
+        r = self.uretim.post(f"/iha/{self.iha_id}/ariza", json={"parca": "motor", "aciklama": "titresim"})
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.get_json()["durum"], "acildi")
 
@@ -88,6 +88,73 @@ class ArizaTesti(unittest.TestCase):
         sonra = conn.execute("SELECT COUNT(*) FROM olay_gecmisi").fetchone()[0]
         conn.close()
         self.assertEqual(once, sonra)
+
+
+class AcikArizaKuraliTesti(unittest.TestCase):
+    """Ayni parcada sonuclanmamis ariza varken yenisi acilamaz; onaylaninca acilabilir."""
+
+    def setUp(self):
+        os.remove(db.DB_YOLU)
+        init_db.main()
+        seed.main()
+        self.uretim, self.tekn, self.yetkili = giris("uretim1"), giris("teknisyen1"), giris("yetkili1")
+        self.iha = self.uretim.post("/iha", json={"seri_no": "QD-K-1", "model": "Q"}).get_json()["id"]
+
+    def ac(self, parca, iha=None):
+        return self.uretim.post(f"/iha/{iha or self.iha}/ariza", json={"parca": parca, "aciklama": "x"})
+
+    def adet(self, parca):
+        conn = db.get_db()
+        n = conn.execute("SELECT COUNT(*) FROM ariza WHERE iha_id=? AND parca=?", (self.iha, parca)).fetchone()[0]
+        conn.close()
+        return n
+
+    def test_acik_arizali_parcaya_ikinci_ariza_409(self):
+        self.assertEqual(self.ac("motor").status_code, 201)
+        r = self.ac("motor")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("sonuçlanmamış", r.get_json()["hata"])
+        self.assertEqual(self.adet("motor"), 1)
+
+    def test_409_gecmis_yazmaz(self):
+        self.ac("motor")
+        conn = db.get_db()
+        once = conn.execute("SELECT COUNT(*) FROM olay_gecmisi").fetchone()[0]
+        conn.close()
+        self.ac("motor")
+        conn = db.get_db()
+        sonra = conn.execute("SELECT COUNT(*) FROM olay_gecmisi").fetchone()[0]
+        conn.close()
+        self.assertEqual(once, sonra)
+
+    def test_baska_parca_ve_baska_iha_serbest(self):
+        self.ac("motor")
+        self.assertEqual(self.ac("kamera").status_code, 201)
+        diger_iha = self.uretim.post("/iha", json={"seri_no": "QD-K-2", "model": "Q"}).get_json()["id"]
+        self.assertEqual(self.ac("motor", diger_iha).status_code, 201)
+
+    def test_onay_beklerken_ve_rework_iken_hala_kilitli(self):
+        a = self.ac("motor").get_json()["id"]
+        self.tekn.post(f"/ariza/{a}/mudahale", json={"sonuc": "duzeltildi", "islem_notu": "n"})   # onay bekliyor
+        self.assertEqual(self.ac("motor").status_code, 409)
+        self.yetkili.post(f"/ariza/{a}/karar", json={"karar": "ret", "gerekce": "tekrar"})        # rework
+        self.assertEqual(self.ac("motor").status_code, 409)
+
+    def test_onaylaninca_ayni_parcaya_yeni_ariza_acilir(self):
+        a = self.ac("motor").get_json()["id"]
+        self.tekn.post(f"/ariza/{a}/mudahale", json={"sonuc": "duzeltildi", "islem_notu": "n"})
+        self.assertEqual(self.yetkili.post(f"/ariza/{a}/karar", json={"karar": "onay"}).status_code, 201)
+        self.assertEqual(self.ac("motor").status_code, 201)
+        self.assertEqual(self.adet("motor"), 2)       # eski kayit silinmedi
+
+    def test_veritabani_da_ikinciyi_reddeder(self):
+        # API kontrolu atlansa bile kismi UNIQUE indeks ikinci acik arizayi engeller.
+        import sqlite3
+        self.ac("motor")
+        conn = db.get_db()
+        with self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO ariza (iha_id, parca, aciklama, acan_id) VALUES (?, 'motor', 'x', 1)", (self.iha,))
+        conn.close()
 
 
 if __name__ == "__main__":

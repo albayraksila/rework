@@ -130,7 +130,7 @@ class RaporTesti(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.headers["Content-Disposition"].startswith('attachment; filename="islem-gecmisi-'))
         satirlar = csv_satirlari(r)
-        self.assertEqual(satirlar[0], ["Olay no", "Zaman", "Seri no", "Personel", "Açıklama",
+        self.assertEqual(satirlar[0], ["Zaman", "Seri no", "Personel", "Açıklama",
                                        "Eski durum", "Yeni durum"])
         veri = satirlar[1:]
 
@@ -138,18 +138,18 @@ class RaporTesti(unittest.TestCase):
         n = conn.execute("SELECT COUNT(*) FROM olay_gecmisi").fetchone()[0]
         conn.close()
         self.assertEqual(len(veri), n)                                   # hicbir olay dusmedi
-        self.assertEqual([int(v[0]) for v in veri], sorted(int(v[0]) for v in veri))  # olay no artan
-        self.assertTrue(all(v[2] for v in veri))                         # her olayin IHA'si bulundu
-        aciklamalar = [v[4] for v in veri]
+        self.assertNotIn("Olay no", satirlar[0])                          # olay numarasi raporda yok
+        self.assertTrue(all(v[1] for v in veri))                         # her olayin IHA'si bulundu
+        aciklamalar = [v[3] for v in veri]
         for beklenen in ("İHA kaydedildi", "Motor arızası açıldı",
                          "Motor arızasına müdahale yapıldı: Düzeltildi",
                          "Motor arızası onaya gönderildi", "Motor arızası için karar: Onaylandı",
                          "Motor arızası onaylandı"):
             self.assertIn(beklenen, aciklamalar)
         self.assertFalse([a for a in aciklamalar if "mudahale" in a or "(" in a])  # ham kod / numara yok
-        karar = [v for v in veri if v[4].startswith("Motor arızası için karar")][0]
-        self.assertEqual(karar[2], "QD-R-1")                             # karar -> mudahale -> ariza -> IHA zinciri
-        self.assertRegex(veri[0][1], r"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$")
+        karar = [v for v in veri if v[3].startswith("Motor arızası için karar")][0]
+        self.assertEqual(karar[1], "QD-R-1")                             # karar -> mudahale -> ariza -> IHA zinciri
+        self.assertRegex(veri[0][0], r"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$")
 
 
 if __name__ == "__main__":

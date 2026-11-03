@@ -105,5 +105,8 @@ LEFT JOIN ariza a ON a.iha_id = i.id
 GROUP BY i.id;
 
 CREATE INDEX IF NOT EXISTS idx_ariza_iha ON ariza(iha_id);
+-- Ayni IHA'nin ayni parcasinda ayni anda yalnizca bir ACIK (onaylanmamis) ariza olabilir.
+-- Onaylanan ariza kapanmis sayilir; sonra ayni parca icin yeni ariza acilabilir.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ariza_acik ON ariza(iha_id, parca) WHERE durum <> 'onaylandi';
 CREATE INDEX IF NOT EXISTS idx_mudahale_ariza ON mudahale(ariza_id);
 CREATE INDEX IF NOT EXISTS idx_olay_kayit ON olay_gecmisi(kayit_turu, kayit_id);

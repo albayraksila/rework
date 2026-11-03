@@ -84,15 +84,15 @@ class GecmisTesti(unittest.TestCase):
         r = yetkili.get(f"/iha/{self.iha1}/gecmis.csv")
         self.assertEqual(r.status_code, 200)
         satirlar = csv_satirlari(r)
-        self.assertEqual(satirlar[0], ["Olay no", "Zaman", "Seri no", "Personel", "Açıklama",
+        self.assertEqual(satirlar[0], ["Zaman", "Seri no", "Personel", "Açıklama",
                                        "Eski durum", "Yeni durum"])
-        self.assertEqual([v[4] for v in satirlar[1:]], BEKLENEN_METINLER)
-        self.assertEqual({v[2] for v in satirlar[1:]}, {"QD-G-1"})
-        self.assertRegex(satirlar[1][1], r"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$")
+        self.assertEqual([v[3] for v in satirlar[1:]], BEKLENEN_METINLER)
+        self.assertEqual({v[1] for v in satirlar[1:]}, {"QD-G-1"})
+        self.assertRegex(satirlar[1][0], r"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$")
         self.assertIn("islem-gecmisi-QD-G-1-", r.headers["Content-Disposition"])
 
         diger = csv_satirlari(yetkili.get(f"/iha/{self.iha2}/gecmis.csv"))
-        self.assertEqual([v[4] for v in diger[1:]], ["İHA kaydedildi"])
+        self.assertEqual([v[3] for v in diger[1:]], ["İHA kaydedildi"])
 
     def test_iha_csv_yetki_ve_404(self):
         yol = f"/iha/{self.iha1}/gecmis.csv"

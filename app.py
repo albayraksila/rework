@@ -234,6 +234,9 @@ def iha_ekle():
 PARCALAR = ("motor", "govde", "civata", "kamera", "fc", "esc", "diger")
 
 
+ACIK_ARIZA_MESAJI = "Bu parça için henüz sonuçlanmamış bir arıza var; yenisi açılamaz"
+
+
 @app.post("/iha/<int:iha_id>/ariza")
 @rol_gerekli("uretim")
 def ariza_ac(iha_id):
@@ -252,10 +255,23 @@ def ariza_ac(iha_id):
         if iha is None:
             return jsonify(hata="İHA bulunamadı"), 404
 
-        cur = conn.execute(
-            "INSERT INTO ariza (iha_id, parca, aciklama, acan_id) VALUES (?, ?, ?, ?)",
-            (iha_id, parca, aciklama.strip(), g.kullanici["id"]),
-        )
+        # Ayni parcada henuz sonuclanmamis (onaylanmamis) ariza varken yenisi acilamaz.
+        # Asil garanti schema.sql'deki kismi UNIQUE indeks (yarisa dayanikli); bu kontrol
+        # hem anlasilir mesaj verir hem eski kurulmus veritabanlarinda da calisir.
+        acik = conn.execute(
+            "SELECT 1 FROM ariza WHERE iha_id = ? AND parca = ? AND durum <> 'onaylandi'",
+            (iha_id, parca),
+        ).fetchone()
+        if acik is not None:
+            return jsonify(hata=ACIK_ARIZA_MESAJI), 409
+
+        try:
+            cur = conn.execute(
+                "INSERT INTO ariza (iha_id, parca, aciklama, acan_id) VALUES (?, ?, ?, ?)",
+                (iha_id, parca, aciklama.strip(), g.kullanici["id"]),
+            )
+        except sqlite3.IntegrityError:
+            return jsonify(hata=ACIK_ARIZA_MESAJI), 409
         ariza_id = cur.lastrowid
         conn.execute(
             "INSERT INTO olay_gecmisi (kullanici_id, kayit_turu, kayit_id, yeni_durum, aciklama) "
@@ -616,6 +632,42 @@ def iha_gecmis(iha_id):
 
 
 # ---------------------------------------------------------------------------
+# Bekleyen is ozeti (uygulama ici bildirim seridi)
+# ---------------------------------------------------------------------------
+# Her rol yalnizca kendi aksiyonunu bekleyen arizalari gorur. 'uretim' icin
+# bekleyen is yoktur. Veri zaten giris yapmis herkesin /iha uzerinden gorebildigi
+# bilgidir; yeni bir yetki acilmaz.
+BEKLEYEN_DURUMLAR = {
+    "yetkili": ("onay_beklemede",),
+    "teknisyen": ("acildi", "rework"),
+}
+OZET_LIMIT = 8
+
+
+@app.get("/ozet")
+@giris_gerekli
+def ozet():
+    durumlar = BEKLEYEN_DURUMLAR.get(g.kullanici["rol"], ())
+    if not durumlar:
+        return jsonify(rol=g.kullanici["rol"], toplam=0, bekleyen=[])
+    yer = ",".join("?" for _ in durumlar)  # yalnizca sabit sayida '?' ; deger birlestirilmez
+    conn = get_db()
+    try:
+        toplam = conn.execute(
+            f"SELECT COUNT(*) FROM ariza WHERE durum IN ({yer})", durumlar
+        ).fetchone()[0]
+        satirlar = conn.execute(
+            "SELECT a.id AS ariza_id, a.iha_id, i.seri_no, a.parca "
+            "FROM ariza a JOIN iha i ON i.id = a.iha_id "
+            f"WHERE a.durum IN ({yer}) ORDER BY a.id LIMIT ?",
+            (*durumlar, OZET_LIMIT),
+        ).fetchall()
+    finally:
+        conn.close()
+    return jsonify(rol=g.kullanici["rol"], toplam=toplam, bekleyen=[dict(s) for s in satirlar])
+
+
+# ---------------------------------------------------------------------------
 # CSV raporlari (yalnizca 'yetkili')
 # ---------------------------------------------------------------------------
 
@@ -663,8 +715,8 @@ def csv_yaniti(dosya_oneki, basliklar, satirlar):
 
 
 def gecmis_csv(satirlar, dosya_oneki):
-    basliklar = ["Olay no", "Zaman", "Seri no", "Personel", "Açıklama", "Eski durum", "Yeni durum"]
-    veri = [(s["id"], yerel_zaman(s["zaman"]), s["seri_no"], s["kullanici"], olay_metni(s),
+    basliklar = ["Zaman", "Seri no", "Personel", "Açıklama", "Eski durum", "Yeni durum"]
+    veri = [(yerel_zaman(s["zaman"]), s["seri_no"], s["kullanici"], olay_metni(s),
              etiket(s["eski_durum"]), etiket(s["yeni_durum"]))
             for s in satirlar]
     return csv_yaniti(dosya_oneki, basliklar, veri)

@@ -68,8 +68,8 @@ class GirdiSiniriTesti(unittest.TestCase):
         iha_id = conn.execute("SELECT MAX(id) FROM iha").fetchone()[0]
         conn.close()
         tam = "a" * SINIRLAR["aciklama"]
-        self.assertEqual(uretim.post(f"/iha/{iha_id}/ariza", json={"parca": "motor", "aciklama": tam}).status_code, 201)
-        r = uretim.post(f"/iha/{iha_id}/ariza", json={"parca": "motor", "aciklama": tam + "a"})
+        self.assertEqual(uretim.post(f"/iha/{iha_id}/ariza", json={"parca": "kamera", "aciklama": tam}).status_code, 201)
+        r = uretim.post(f"/iha/{iha_id}/ariza", json={"parca": "kamera", "aciklama": tam + "a"})
         self.assertEqual(r.status_code, 400)
 
     def test_islem_notu_siniri_ve_durum_degismez(self):

@@ -258,6 +258,26 @@
     .gecmis .kim { font-weight: 600; }
     .gecmis .gecis { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.85rem; color: var(--soluk); }
 
+    /* ---------- Bildirim şeridi (bekleyen işler) ---------- */
+    .serit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 20px; padding: 12px 16px; border-radius: var(--yaricap); border: 1px solid rgba(134, 187, 255, 0.55); background: rgba(134, 187, 255, 0.08); }
+    .serit b { font-size: 0.95rem; }
+    .serit-liste { display: flex; flex-wrap: wrap; gap: 8px; }
+    .serit-dugme, .sema-chip { background: var(--girdi); color: var(--yazi); border: 1px solid var(--kenar); border-radius: 999px; min-height: 36px; padding: 4px 12px; font: inherit; font-size: 0.88rem; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+    .serit-dugme:hover, .sema-chip:hover { background: rgba(255, 255, 255, 0.08); }
+    .serit-dugme:focus-visible, .sema-chip:focus-visible { outline: 2px solid var(--mavi); outline-offset: 2px; }
+
+    /* ---------- İHA şeması (üstten görünüm) ---------- */
+    .sema-govde { display: grid; grid-template-columns: minmax(220px, 340px) 1fr; gap: 20px; align-items: center; }
+    .sema-svg { width: 100%; height: auto; display: block; }
+    .sema-svg .sekil { fill: var(--girdi); stroke: var(--kenar); stroke-width: 2; }
+    .sema-svg .kol { stroke: var(--kenar); stroke-width: 6; stroke-linecap: round; }
+    .sema-svg .etiket { fill: var(--soluk); font-size: 11px; letter-spacing: 0.1em; text-anchor: middle; }
+    .sema-svg [data-durum="rework"] .sekil, .sema-svg [data-durum="acildi"] .sekil { fill: rgba(242, 180, 92, 0.28); stroke: var(--amber); stroke-dasharray: 5 3; }
+    .sema-svg [data-durum="onay_beklemede"] .sekil { fill: rgba(134, 187, 255, 0.28); stroke: var(--mavi); }
+    .sema-svg [data-durum="onaylandi"] .sekil { fill: rgba(114, 211, 155, 0.25); stroke: var(--yesil); }
+    .sema-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    .sema-not { color: var(--soluk); font-size: 0.85rem; margin: 12px 0 0; }
+
     /* ---------- Dar ekran (telefon) ---------- */
     @media (max-width: 700px) {
       main { padding-top: 16px; }
@@ -276,6 +296,7 @@
       td.bos::before { content: none; }
 
       .gecmis li { grid-template-columns: 1fr; }
+      .sema-govde { grid-template-columns: 1fr; }
       .marka small { display: none; }
     }
 
@@ -298,6 +319,12 @@
   <main>
     <!-- Genel bildirim satırı (oturum düştü, detay yüklenemedi vb.) -->
     <p id="mesaj" class="bildirim" role="status" aria-live="polite"></p>
+
+    <!-- Bekleyen işler (yalnızca teknisyen ve yetkili için dolar) -->
+    <div id="bildirim-seridi" class="serit" role="status" aria-live="polite" hidden>
+      <b id="serit-metin"></b>
+      <div id="serit-liste" class="serit-liste"></div>
+    </div>
 
     <!-- GİRİŞ -->
     <form id="giris-formu" class="kart giris-karti">
@@ -382,6 +409,35 @@
       <section class="kart detay-baslik-kart">
         <h2 id="detay-baslik"></h2>
         <div id="detay-alt" class="detay-alt"></div>
+      </section>
+
+      <section class="kart sema-kart" aria-labelledby="sema-baslik">
+        <h3 id="sema-baslik">Parça durumu</h3>
+        <div class="sema-govde">
+          <svg class="sema-svg" viewBox="0 0 320 260" role="img" aria-label="İHA şeması: arızalı parçalar durumlarına göre renklendirilir">
+            <text class="etiket" x="160" y="14">ÖN</text>
+            <g class="kollar"><line class="kol" x1="75" y1="65" x2="245" y2="195"/><line class="kol" x1="245" y1="65" x2="75" y2="195"/></g>
+            <g data-parca="govde"><title>Gövde</title><rect class="sekil" x="128" y="88" width="64" height="84" rx="14"/></g>
+            <g data-parca="motor"><title>Motor</title>
+              <circle class="sekil" cx="52" cy="45" r="28"/><circle class="sekil" cx="268" cy="45" r="28"/>
+              <circle class="sekil" cx="52" cy="215" r="28"/><circle class="sekil" cx="268" cy="215" r="28"/>
+            </g>
+            <g data-parca="esc"><title>ESC</title>
+              <rect class="sekil" x="94" y="79" width="22" height="12" rx="3"/><rect class="sekil" x="204" y="79" width="22" height="12" rx="3"/>
+              <rect class="sekil" x="94" y="169" width="22" height="12" rx="3"/><rect class="sekil" x="204" y="169" width="22" height="12" rx="3"/>
+            </g>
+            <g data-parca="fc"><title>FC</title><rect class="sekil" x="146" y="118" width="28" height="28" rx="4"/></g>
+            <g data-parca="kamera"><title>Kamera</title><circle class="sekil" cx="160" cy="100" r="9"/></g>
+            <g data-parca="civata"><title>Cıvata</title>
+              <circle class="sekil" cx="138" cy="158" r="5"/><circle class="sekil" cx="182" cy="158" r="5"/>
+              <circle class="sekil" cx="138" cy="126" r="5"/><circle class="sekil" cx="182" cy="126" r="5"/>
+            </g>
+          </svg>
+          <div>
+            <ul id="sema-liste" class="sema-liste"></ul>
+            <p class="sema-not">Şema genel durumu gösterir; ayrıntı için arıza kartına bakın.</p>
+          </div>
+        </div>
       </section>
 
       <p id="ariza-mesaji" class="bildirim" role="status" aria-live="polite"></p>
@@ -507,6 +563,7 @@
       document.getElementById("kullanici-alani").hidden = true;
       document.getElementById("liste-alani").hidden = true;
       document.getElementById("detay-alani").hidden = true;
+      document.getElementById("bildirim-seridi").hidden = true;
       bildir(mesaj, "Oturum sona erdi, lütfen tekrar giriş yapın.", "hata");
     }
 
@@ -533,6 +590,7 @@
         oturumDustu();
         return;
       }
+      ozetiYukle();
       const veri = await yanit.json();
       const govde = document.getElementById("liste-govdesi");
       govde.replaceChildren();
@@ -638,6 +696,82 @@
       const veri = await yanit.json();
       girisGoster(veri.kullanici_adi, veri.rol);
       listeyiYukle();
+    }
+
+    // ---------- Bildirim şeridi: kullanıcının rolüne göre bekleyen işler ----------
+
+    async function ozetiYukle() {
+      const serit = document.getElementById("bildirim-seridi");
+      let veri = null;
+      try {
+        const yanit = await fetch("/ozet");
+        if (yanit.ok) veri = await yanit.json();
+      } catch (hata) { /* ağ hatası: şerit sessizce gizli kalır, uygulama etkilenmez */ }
+      if (!veri || veri.toplam === 0) { serit.hidden = true; return; }
+
+      document.getElementById("serit-metin").textContent = veri.rol === "yetkili"
+        ? veri.toplam + " arıza onayınızı bekliyor"
+        : veri.toplam + " arızada müdahale bekleniyor";
+      const liste = document.getElementById("serit-liste");
+      liste.replaceChildren();
+      for (const b of veri.bekleyen) {
+        const dugme = eleman("button", b.seri_no + " · " + etiket(b.parca), "serit-dugme");
+        dugme.type = "button";
+        dugme.addEventListener("click", () => detayAc(b.iha_id));
+        liste.appendChild(dugme);
+      }
+      if (veri.toplam > veri.bekleyen.length) {
+        liste.appendChild(eleman("span", "+" + (veri.toplam - veri.bekleyen.length) + " daha", "meta"));
+      }
+      serit.hidden = false;
+    }
+
+    // ---------- İHA şeması: her parça, o parçadaki en acil arızanın durumuyla boyanır ----------
+
+    const ONCELIK = { acildi: 3, rework: 3, onay_beklemede: 2, onaylandi: 1 };
+
+    function semayiGuncelle(arizalar) {
+      const enAcil = {};   // parça -> en yüksek öncelikli arıza
+      for (const a of arizalar) {
+        const mevcut = enAcil[a.parca];
+        if (!mevcut || (ONCELIK[a.durum] || 0) > (ONCELIK[mevcut.durum] || 0)) enAcil[a.parca] = a;
+      }
+      document.querySelectorAll(".sema-svg [data-parca]").forEach((g) => {
+        const a = enAcil[g.dataset.parca];
+        if (a) g.dataset.durum = a.durum; else delete g.dataset.durum;
+      });
+
+      const liste = document.getElementById("sema-liste");
+      liste.replaceChildren();
+      const parcalar = Object.keys(enAcil);
+      if (parcalar.length === 0) {
+        liste.appendChild(eleman("li", "Bu İHA'da arızalı parça yok.", "meta"));
+        return;
+      }
+      for (const parca of parcalar) {
+        const a = enAcil[parca];
+        const li = document.createElement("li");
+        const dugme = eleman("button", etiket(parca), "sema-chip");
+        dugme.type = "button";
+        dugme.appendChild(rozet(a.durum));
+        dugme.addEventListener("click", () => {
+          const hedef = document.getElementById("ariza-" + a.id);
+          if (hedef) hedef.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+        li.appendChild(dugme);
+        liste.appendChild(li);
+      }
+    }
+
+    // Açık (onaylanmamış) arızası olan parça, yeni arıza formunda seçilemez.
+    // Asıl kural sunucudadır (409); bu yalnızca kullanıcıyı baştan yönlendirir.
+    function acikParcalariKilitle(arizalar) {
+      const acik = new Set(arizalar.filter((a) => a.durum !== "onaylandi").map((a) => a.parca));
+      document.querySelectorAll("#ariza-parca option").forEach((o) => {
+        if (!o.value) return;
+        o.disabled = acik.has(o.value);
+        o.textContent = etiket(o.value) + (o.disabled ? " (açık arıza var)" : "");
+      });
     }
 
     // ---------- Müdahale ve karar formları ----------
@@ -766,6 +900,7 @@
 
       for (const ariza of iha.arizalar) {
         const kutu = eleman("section", null, "kart");
+        kutu.id = "ariza-" + ariza.id;
 
         const baslik = eleman("div", null, "ariza-baslik");
         baslik.append(eleman("h3", etiket(ariza.parca)), rozet(ariza.durum));
@@ -832,6 +967,9 @@
         gecmisListesi.appendChild(li);
       }
 
+      semayiGuncelle(iha.arizalar);
+      acikParcalariKilitle(iha.arizalar);
+      ozetiYukle();
       document.getElementById("yeni-ariza-formu").hidden = (mevcutRol !== "uretim");
       document.getElementById("liste-alani").hidden = true;
       document.getElementById("detay-alani").hidden = false;

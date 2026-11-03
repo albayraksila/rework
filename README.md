@@ -116,6 +116,11 @@ düğmeleri gizlemek güvenlik sayılmaz, koruma sunucudadır.
 - **CSV enjeksiyonu önlemi:** Excel `=`, `+`, `-`, `@` ile başlayan hücreyi formül sayar. Böyle başlayan metinlerin
   başına `'` konur (ör. arıza açıklaması `=HYPERLINK(...)` ise).
 
+## Şema ve bildirim şeridi
+
+- **Parça şeması:** İHA detayında üstten görünüm şeması, her parçayı o parçadaki en acil arızanın durumuyla boyar (Açıldı/Rework: turuncu kesikli, Onay bekliyor: mavi, Onaylandı: yeşil). Renk tek başına bilgi taşımaz; yanındaki durum etiketleri de gösterilir. Şema veritabanındaki arıza kayıtlarından çizilir, yeni veri tutmaz. Veritabanı motor/cıvata konumunu tutmadığı için dört motor aynı renkte görünür; "Diğer" yalnızca listede yer alır.
+- **Bildirim şeridi:** `GET /ozet` giriş yapan rolün bekleyen işlerini döndürür (yetkili: onay bekleyenler; teknisyen: açık/rework arızalar; üretim: boş). En fazla 8 kayıt ve toplam sayı gelir. Yeni yetki açmaz, `/iha` üzerinden zaten görülebilen bilgidir.
+
 ## Testler
 
 Birim testler (sunucu gerekmez, geçici veritabanı kullanır):
@@ -140,6 +145,7 @@ Tablolar: `kullanici`, `oturum`, `iha`, `ariza`, `mudahale`, `karar`, `olay_gecm
 - Her rework turu ayrı `mudahale` satırıdır, eskisi ezilmez.
 - Bir müdahaleye en fazla bir `karar` bağlanabilir (`UNIQUE`); ret için gerekçe zorunludur (`CHECK`).
 - `olay_gecmisi` yalnızca eklenir: `UPDATE` ve `DELETE` trigger'larla engellenir.
+- Aynı İHA'nın aynı parçasında aynı anda yalnızca bir **açık** (onaylanmamış) arıza olabilir: kısmi `UNIQUE` indeks (`uq_ariza_acik`) + API'de `409`. Arıza onaylanınca aynı parça için yeni arıza açılabilir. Eski bir `test.db` bu indeksi içermez; temiz kurulum için `test.db` silinip `init_db.py` yeniden çalıştırılmalıdır.
 - `seri_no` `UNIQUE COLLATE NOCASE`: `QD-26001` ile `qd-26001` aynı seri numarasıdır, ikinci İHA oluşturulamaz.
   Kural veritabanındadır; API'yi atlayan doğrudan SQL de aynı hatayı alır (IntegrityError). Ayrıca API seri
   numarasını boşluklardan arındırıp büyük harfe çevirerek saklar (`qd-26001` → `QD-26001`), böylece liste tutarlı görünür.

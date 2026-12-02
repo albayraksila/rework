@@ -37,7 +37,7 @@ python seed_ornek.py     # QD-26001/2/3 örnek verisi
 ```
 
 Bu haliyle sunucu HTTP ile açılır; oturum çerezi `Secure` olduğu için giriş **HTTPS** gerektirir
-(aşağıya bak). Yalnızca yerel denemede HTTP kullanmak için: `COOKIE_SECURE=0 ./calistir.sh` ve
+aşağıya bakınız. Yalnızca yerel denemede HTTP kullanmak için: `COOKIE_SECURE=0 ./calistir.sh` ve
 `http://127.0.0.1:5000/`.
 
 ### HTTPS ve yerel ağdan erişim
@@ -188,7 +188,6 @@ Tablolar: `kullanici`, `oturum`, `iha`, `ariza`, `mudahale`, `karar`, `olay_gecm
   `/giris` ve `/cikis` gövde gerektirmediği için yalnızca `SameSite=Lax`'a dayanır.
 - **Giriş denemesi sınırı (rate limit) yok.**
 - **Süresi dolan oturum satırları temizlenmiyor.** Süresi dolmuş oturum kullanılamaz, ama satır tabloda kalır.
-- **Zamanlar** veritabanında UTC saklanır. Arayüz tarayıcının saat dilimiyle, CSV raporları sabit UTC+3 (Türkiye saati) ile gösterir.
 - **`olay_gecmisi.kayit_id` çok biçimli:** yabancı anahtar yoktur, kaydın varlığı kodda kontrol edilir.
 - **Append-only koruması uygulama düzeyindedir.** Trigger'lar uygulama ve normal SQL erişimine karşı korur,
   veritabanı dosyasına doğrudan erişimi olan biri trigger'ı kaldırabilir. Tam çözüm (hash zinciri ya da dış log)
